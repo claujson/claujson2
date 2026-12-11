@@ -30,7 +30,7 @@ namespace claujson {
 
 		for (uint64_t i = 0; i < sz; ++i) {
 			auto x = this->get_value_list(i).clone(pool);
-			result.as_object()->add_element(this->get_key_list(i).clone(pool),
+			result.as_object()->add_element(pool, this->get_key_list(i).clone(pool),
 													std::move(x));
 		}
 
@@ -39,7 +39,7 @@ namespace claujson {
 
 	bool Object::chk_key_dup(uint64_t* idx) const {
 		bool has_dup = false;
-		my_vector<uint64_t> copy_(obj_data.size());
+		std::vector<uint64_t> copy_(obj_data.size());
 
 		for (uint64_t i = 0; i < copy_.size(); ++i) {
 			copy_[i] = i;
@@ -174,8 +174,8 @@ namespace claujson {
 		return obj_data.end();
 	}
 
-	void Object::reserve_data_list(uint64_t len) {
-		obj_data.reserve(len);
+	void Object::reserve_data_list(Arena* pool, uint64_t len) {
+		obj_data.reserve(pool, len);
 	}
 
 
@@ -273,7 +273,7 @@ namespace claujson {
 	}
 
 
-	bool Object::add_element(Value key, Value val) {
+	bool Object::add_element(Arena* pool, Value key, Value val) {
 		if (val.Get().is_virtual()) {
 			if (val.Get().is_array()) {
 				Array* x = val.Get().as_array();
@@ -283,7 +283,7 @@ namespace claujson {
 				Object* x = val.Get().as_object();
 				x->set_parent(this);
 			}
-			obj_data.push_back(Pair<_Value, _Value>(std::move(key.Get()), std::move(val.Get())));
+			obj_data.push_back(pool, Pair<_Value, _Value>(std::move(key.Get()), std::move(val.Get())));
 			return true;
 		}
 
@@ -301,12 +301,12 @@ namespace claujson {
 				x->set_parent(this);
 			}
 		}
-		obj_data.push_back(Pair<_Value, _Value>(std::move(key.Get()), std::move(val.Get())));
+		obj_data.push_back(pool, Pair<_Value, _Value>(std::move(key.Get()), std::move(val.Get())));
 
 		return true;
 	}
 
-	bool Object::assign_value_element(uint64_t idx, Value val) { this->obj_data[idx].second = std::move(val.Get()); return true; }
+	bool Object::assign_value_element(Arena* pool, uint64_t idx, Value val) { this->obj_data[idx].second = std::move(val.Get()); return true; }
 	//bool Object::assign_key_element(uint64_t idx, Value key) {
 	//	if (!key.Get() || !key.Get().is_str()) {
 	//		return false;
@@ -330,13 +330,13 @@ namespace claujson {
 	}
 
 
-	bool Object::MergeWith(Array* j, int start_offset) {
+	bool Object::MergeWith(Arena* pool, Array* j, int start_offset) {
 		CLAUJSON_FAIL(false, "Object::MergeWith Error");
 		//return;
 	}
 
 
-	bool Object::MergeWith(Object* j, int start_offset) {
+	bool Object::MergeWith(Arena* pool, Object* j, int start_offset) {
 		auto* x = j;
 
 		uint64_t len = j->get_data_size();
@@ -352,7 +352,7 @@ namespace claujson {
 		}
 
 		if (x->obj_data.empty() == false) {
-			obj_data.insert((x->obj_data.begin()) + start_offset,
+			obj_data.insert(pool, (x->obj_data.begin()) + start_offset,
 				(x->obj_data.end()));
 		}
 		else {
@@ -360,7 +360,7 @@ namespace claujson {
 		}
 		return true;
 	}
-	bool Object::MergeWith(PartialJson* j, int start_offset) {
+	bool Object::MergeWith(Arena* pool, PartialJson* j, int start_offset) {
 
 		auto* x = j;
 
@@ -385,7 +385,7 @@ namespace claujson {
 		}
 
 		if (x->obj_data.empty() == false) {
-			obj_data.insert(x->obj_data.begin() + start_offset,
+			obj_data.insert(pool, x->obj_data.begin() + start_offset,
 				(x->obj_data.end()));
 		}
 		else {

@@ -65,10 +65,11 @@ namespace claujson {
 	public:
 		 ~Object();
 
-		 bool has_pool() const {
-			 return obj_data.has_pool();
-		 }
-		 Arena* get_pool() { return obj_data.get_pool(); }
+		 //bool has_pool() const {
+		//	 return obj_data.has_pool();
+		 //}
+		 //Arena* get_pool() { return obj_data.get_pool(); }
+
 		 bool is_object() const;
 		 bool is_array() const;
 
@@ -101,11 +102,11 @@ namespace claujson {
 		_ConstValueIterator begin() const;
 		_ConstValueIterator end() const;
 
-		 void reserve_data_list(uint64_t len);
+		 void reserve_data_list(Arena* pool, uint64_t len);
 
-		 bool add_element(Value key, Value val);
+		 bool add_element(Arena* pool, Value key, Value val);
 
-		 bool assign_value_element(uint64_t idx, Value val);
+		 bool assign_value_element(Arena* pool, uint64_t idx, Value val);
 		// bool assign_key_element(uint64_t idx, Value key);
 
 		 void erase(const _Value& key, bool real = false);
@@ -113,9 +114,9 @@ namespace claujson {
 
 
 	private:
-		 bool MergeWith(Array* j, int start_offset);
-		 bool MergeWith(Object* j, int start_offset);
-		 bool MergeWith(PartialJson* j, int start_offset);
+		 bool MergeWith(Arena* pool, Array* j, int start_offset);
+		 bool MergeWith(Arena* pool, Object* j, int start_offset);
+		 bool MergeWith(Arena* pool, PartialJson* j, int start_offset);
 
 	};
 

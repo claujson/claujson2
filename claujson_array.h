@@ -38,8 +38,9 @@ namespace claujson {
 
 		~Array();
 
-		bool has_pool() const { return arr_vec.has_pool(); }
-		Arena* get_pool() { return arr_vec.get_pool(); }
+		//bool has_pool() const { return arr_vec.has_pool(); }
+		//Arena* get_pool() { return arr_vec.get_pool(); }
+		
 		bool is_object() const;
 		bool is_array() const;
 
@@ -53,7 +54,7 @@ namespace claujson {
 		void null_parent();
 	public:
 
-		void reserve_data_list(uint64_t len); // if object, reserve key_list and value_list, if array, reserve value_list.
+		void reserve_data_list(Arena* pool, uint64_t len); // if object, reserve key_list and value_list, if array, reserve value_list.
 
 		// for valid with object or array or root.
 		uint64_t size() const {
@@ -88,10 +89,10 @@ namespace claujson {
 		_ConstValueIterator begin() const;
 		_ConstValueIterator end() const;
 
-		bool add_element(Value val);
-		bool assign_element(uint64_t idx, Value val);
+		bool add_element(Arena* pool, Value val);
+		bool assign_element(Arena* pool, uint64_t idx, Value val);
 
-		bool insert(uint64_t idx, Value val);
+		bool insert(Arena* pool, uint64_t idx, Value val);
 
 		void erase(const _Value& key, bool real = false);
 		void erase(uint64_t idx, bool real = false);
@@ -100,9 +101,9 @@ namespace claujson {
 	private:
 		// here only used in parsing.
 
-		bool MergeWith(Array* j, int start_offset);
-		bool MergeWith(Object* j, int start_offset);
-		bool MergeWith(PartialJson* j, int start_offset);
+		bool MergeWith(Arena* pool, Array* j, int start_offset);
+		bool MergeWith(Arena* pool, Object* j, int start_offset);
+		bool MergeWith(Arena* pool, PartialJson* j, int start_offset);
 
 	};
 

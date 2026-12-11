@@ -944,26 +944,22 @@ namespace claujson {
 	};
 
 	template <class T>
-	class Vector2 {
+	class Vector2 { // 4GB?
 
 		friend class LoadData2;
 	private:
-		Arena* pool = nullptr;
+		//Arena* pool = nullptr;
 		T* m_arr = nullptr;
 		uint32_t m_capacity = 0;
 		uint32_t m_size = 0;
+
 	public:
 		// =delete?
-		Vector2() : pool(nullptr) {
+		Vector2()  {
 			//
 		}
-		Vector2(uint64_t sz) : pool(nullptr) {
-			m_size = sz;
-			m_capacity = 2 * sz;
-			m_arr = new T[m_capacity]();
-		}
 		// with Arena..
-		Vector2(Arena* pool, uint64_t sz) : pool(pool) {
+		Vector2(Arena* pool, uint64_t sz) {
 			m_size = sz;
 			m_capacity = 2 * sz;
 			if (pool) {
@@ -978,7 +974,7 @@ namespace claujson {
 				m_arr = new T[m_capacity]();
 			}
 		}
-		Vector2(Arena* pool, uint64_t sz, uint64_t capacity) : pool(pool) {
+		Vector2(Arena* pool, uint64_t sz, uint64_t capacity) {
 			m_size = sz;
 			m_capacity = capacity; 
 			// todo - sz <= capacity!
@@ -994,20 +990,22 @@ namespace claujson {
 			}
 		}
 		~Vector2() {
-			if (m_arr && !pool) { delete[] m_arr; }
-			else if (m_arr) {
+			//if (m_arr && !pool) { delete[] m_arr; }
+			//else
+			if (m_arr) {
 				//for (uint64_t i = 0; i < m_size; ++i) {
 				//	m_arr[i].~T();
 				//}
 
 				if (m_capacity > 0) {
-					pool->deallocate(m_arr, m_capacity);
+					//pool->deallocate(m_arr, m_capacity);
 				}
 			}
 		}
-		Vector2(const Vector2& other) {
+		Vector2(const Vector2& other) = delete; 
+		/* {
 			if (other.m_arr) {
-				this->pool = other.pool;
+			//	this->pool = other.pool;
 				if (pool) {
 					this->m_arr = (T*)pool->allocate<T>(sizeof(T) * other.m_capacity, alignof(T));
 				}
@@ -1021,15 +1019,16 @@ namespace claujson {
 					new (&m_arr[i]) T(other.m_arr[i]);
 				}
 			}
-		}
+		}*/
 		Vector2(Vector2&& other) noexcept {
 			std::swap(m_arr, other.m_arr);
 			std::swap(m_capacity, other.m_capacity);
 			std::swap(m_size, other.m_size);
-			std::swap(pool, other.pool);
+			//std::swap(pool, other.pool);
 		}
 	public:
-		Vector2& operator=(const Vector2& other) {
+		Vector2& operator=(const Vector2& other) = delete; 
+		/* {
 			if (this == &other) { return *this; }
 
 			if (other.m_arr) {
@@ -1067,17 +1066,18 @@ namespace claujson {
 				m_size = 0;
 			}
 			return *this;
-		}
+		}*/
+
 		void operator=(Vector2&& other) noexcept {
 			if (this == &other) { return; }
 
 			std::swap(m_arr, other.m_arr);
 			std::swap(m_capacity, other.m_capacity);
 			std::swap(m_size, other.m_size);
-			std::swap(pool, other.pool);
+		//	std::swap(pool, other.pool);
 		}
 	public:
-		Arena* get_pool() { return pool; }
+	//	Arena* get_pool() { return pool; }
 
 	public:
 
@@ -1086,21 +1086,13 @@ namespace claujson {
 		Vector2<T> Divide(uint64_t start_idx) {
 			Vector2<T> result;
 
-			if (pool && start_idx < size()) {
-				result.pool = this->pool->now_pool;
+			if (start_idx < size()) {
+				//result.pool = this->pool->now_pool;
 				result.m_arr = this->m_arr + start_idx;
 				result.m_capacity = (capacity() - start_idx);
 				result.m_size = size() - start_idx;
 				this->m_capacity = start_idx; // ?
 				this->m_size = start_idx;
-			}
-			else if (start_idx < size()) {
-				for (uint64_t i = start_idx; i < size(); ++i) {
-					result.push_back(std::move(this->m_arr[i]));
-				}
-				for (uint64_t i = m_size; i > start_idx; --i) {
-					this->pop_back();
-				}
 			}
 
 			return result;
@@ -1109,15 +1101,12 @@ namespace claujson {
 		Vector2<T> Shift(int64_t offset) {
 			Vector2<T> result;
 
-			result.pool = this->pool->now_pool;
+			//result.pool = this->pool->now_pool;
 
-			if (pool && m_size <= -offset) {
+			if (m_size <= -offset) {
 				result.m_arr = this->m_arr + -offset;
 				result.m_capacity = (capacity() + offset);
 				result.m_size = size() + offset;
-			}
-			else if (m_size <= -offset) {
-				return Vector2<T>{ };
 			}
 
 			return result;
@@ -1132,19 +1121,20 @@ namespace claujson {
 
 			m_size--;
 		}
-		bool has_pool()const {
-			return pool;
-		}
+		
+		//bool has_pool()const {
+		//	return pool;
+		//}
 		
 		template <class U>
-		void insert(U* start, U* last) {
+		void insert(Arena* pool, U* start, U* last) {
 			uint64_t sz = m_size + (last - start);
 
 			if (sz <= m_size) { return; }
 
 			{
 				if (sz > m_capacity) {
-					expand(2 * sz);
+					expand(pool, 2 * sz);
 				} 
 				for (uint64_t i = m_size; i < sz; ++i) {
 					new (&m_arr[i]) T(std::move(start[i - m_size]));
@@ -1169,13 +1159,28 @@ namespace claujson {
 		}
 */
 		
-		void push_back(const T& x) {
+		template <class make_func>
+		void push_back(Arena* pool, make_func& func) {
 			if (size() >= capacity()) {
 				if (capacity() == 0) {
-					expand(2);
+					expand(pool, 2);
 				}
 				else {
-					expand(2 * capacity());
+					expand(pool, 2 * capacity());
+				}
+			}
+
+			//new (&m_arr[m_size]) T();
+			new (&m_arr[m_size++]) T(func());
+		}
+
+		void push_back(Arena* pool, const T& x) {
+			if (size() >= capacity()) {
+				if (capacity() == 0) {
+					expand(pool, 2);
+				}
+				else {
+					expand(pool, 2 * capacity());
 				}
 			}
 
@@ -1183,13 +1188,13 @@ namespace claujson {
 			new (&m_arr[m_size++]) T(x);
 		}
 
-		void push_back(T&& x) {
+		void push_back(Arena* pool, T&& x) {
 			if (size() >= capacity()) {
 				if (capacity() == 0) {
-					expand(2);
+					expand(pool, 2);
 				}
 				else {
-					expand(2 * capacity());
+					expand(pool, 2 * capacity());
 				}
 			}
 
@@ -1198,13 +1203,13 @@ namespace claujson {
 		}
 
 		template<typename... _Args>
-		void emplace_back(_Args&&... __args) {
+		void emplace_back(Arena* pool, _Args&&... __args) {
 			if (size() >= capacity()) {
 				if (capacity() == 0) {
-					expand(2);
+					expand(pool, 2);
 				}
 				else {
-					expand(2 * capacity());
+					expand(pool, 2 * capacity());
 				}
 			}
 			new (&m_arr[m_size++]) T(std::forward<_Args>(__args)...);
@@ -1228,9 +1233,9 @@ namespace claujson {
 		const T& operator[](uint64_t idx) const {
 			return m_arr[idx];
 		}
-		void reserve(uint64_t sz) {
+		void reserve(Arena* pool, uint64_t sz) {
 			if (capacity() < sz) {
-				expand(sz);
+				expand(pool, sz);
 			}
 		}
 		bool empty() const { return 0 == m_size; }
@@ -1250,16 +1255,16 @@ namespace claujson {
 		uint64_t size() const { return m_size; }
 		uint64_t capacity() const { return m_capacity; }
 
-		void resize(uint64_t sz) {
+		void resize(Arena* pool, uint64_t sz) {
 			if (sz < m_capacity) {
 				m_size = sz;
 				return;
 			}
-			expand(sz * 2);
+			expand(pool, sz * 2);
 			m_size = sz;
 		}
 	private:
-		void expand(uint64_t new_capacity) {
+		void expand(Arena* pool, uint64_t new_capacity) {
 			if (pool) {
 				T* temp = (T*)pool->allocate<T>(sizeof(T) * new_capacity);
 				

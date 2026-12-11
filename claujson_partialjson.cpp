@@ -10,7 +10,7 @@ namespace claujson {
 		//
 	}
 
-	PartialJson::PartialJson(Arena* pool) : virtualJson(pool), arr_vec(pool, 0, 1), obj_data(pool, 0, 1), pool(pool) {
+	PartialJson::PartialJson(Arena* pool) : virtualJson(pool), arr_vec(pool, 0, 1), obj_data(pool, 0, 1) {
 
 	}
 
@@ -178,12 +178,12 @@ namespace claujson {
 		virtualJson.clear(false);
 	}
 
-	void PartialJson::reserve_data_list(uint64_t len) {
+	void PartialJson::reserve_data_list(Arena* pool, uint64_t len) {
 		if (!arr_vec.empty()) {
-			arr_vec.reserve(len);
+			arr_vec.reserve(pool, len);
 		}
 		if (!obj_data.empty()) {
-			obj_data.reserve(len);
+			obj_data.reserve(pool, len);
 		}
 	}
 	/*
@@ -319,7 +319,7 @@ namespace claujson {
 		}
 	}
 */
-	bool PartialJson::add_object_element(Value key, Value val) {
+	bool PartialJson::add_object_element(Arena* pool, Value key, Value val) {
 		if (val.Get().is_virtual()) {
 			if (val.Get().is_array()) {
 				val.Get().as_array()->set_parent(this);
@@ -346,12 +346,12 @@ namespace claujson {
 			val.Get().as_object()->set_parent(this);
 		}
 
-		obj_data.emplace_back(std::move(key.Get()), std::move(val.Get()));
+		obj_data.emplace_back(pool, std::move(key.Get()), std::move(val.Get()));
 
 		return true;
 	}
 
-	bool PartialJson::add_array_element(Value val) {
+	bool PartialJson::add_array_element(Arena* pool, Value val) {
 		
 		if (val.Get().is_virtual()) {
 			if (val.Get().is_array()) {
@@ -378,11 +378,11 @@ namespace claujson {
 			val.Get().as_object()->set_parent(this);
 		}
 
-		arr_vec.emplace_back(std::move(val.Get()));
+		arr_vec.emplace_back(pool, std::move(val.Get()));
 
 		return true;
 	}
-	bool  PartialJson::MergeWith(Array* j, int start_offset) {
+	bool  PartialJson::MergeWith(Arena* pool, Array* j, int start_offset) {
 		auto* x = j;
 
 		uint64_t len = j->get_data_size();
@@ -395,7 +395,7 @@ namespace claujson {
 			}
 		}
 		if (x->arr_vec.empty() == false) {
-			arr_vec.insert((x->arr_vec.begin()) + start_offset,
+			arr_vec.insert(pool, (x->arr_vec.begin()) + start_offset,
 				(x->arr_vec.end()));
 		}
 		else {
@@ -405,10 +405,10 @@ namespace claujson {
 
 		return true;
 	}
-	bool  PartialJson::MergeWith(Object* j, int start_offset) {
+	bool  PartialJson::MergeWith(Arena* pool, Object* j, int start_offset) {
 		CLAUJSON_FAIL(false, "PartialJson::MergeWith Error");
 	}
-	bool  PartialJson::MergeWith(PartialJson* j, int start_offset) {
+	bool  PartialJson::MergeWith(Arena* pool, PartialJson* j, int start_offset) {
 		auto* x = dynamic_cast<PartialJson*>(j);
 
 		uint64_t len = j->get_data_size();
@@ -426,7 +426,7 @@ namespace claujson {
 		}
 
 		if (x->arr_vec.empty() == false) {
-			arr_vec.insert((x->arr_vec.begin()) + start_offset,
+			arr_vec.insert(pool, (x->arr_vec.begin()) + start_offset,
 				(x->arr_vec.end()));
 		}
 		else {

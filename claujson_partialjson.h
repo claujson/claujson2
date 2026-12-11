@@ -11,8 +11,6 @@ namespace claujson {
 
 		_Value virtualJson = _Value();
 
-		Arena* pool;
-
 		static _Value data_null; // valid is false..
 		static const uint64_t npos; // 
 	public:
@@ -42,13 +40,6 @@ namespace claujson {
 
 		_Value& get_value_list(uint64_t idx);
 
-		Arena* get_pool() {
-			return pool;
-		}
-
-		bool has_pool() const {
-			return pool;
-		}
 	private:
 		_Value& get_key_list(uint64_t idx);
 	public:
@@ -68,15 +59,15 @@ namespace claujson {
 
 		void clear();
 
-		void reserve_data_list(uint64_t len);
+		void reserve_data_list(Arena* pool, uint64_t len);
 
-		bool add_object_element(Value key, Value val);
-		bool add_array_element(Value val);
+		bool add_object_element(Arena* pool, Value key, Value val);
+		bool add_array_element(Arena* pool, Value val);
 
 	public:
-		bool MergeWith(Array* j, int start_offset);
-		bool MergeWith(Object* j, int start_offset);
-		bool MergeWith(PartialJson* j, int start_offset);
+		bool MergeWith(Arena* pool, Array* j, int start_offset);
+		bool MergeWith(Arena* pool, Object* j, int start_offset);
+		bool MergeWith(Arena* pool, PartialJson* j, int start_offset);
 
 	};
 

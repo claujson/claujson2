@@ -556,7 +556,7 @@ namespace claujson {
 		const _Value& get_value_list(uint64_t idx)const;
 		const _Value& get_key_list(uint64_t idx)const;
 
-		bool insert(uint64_t idx, Value val); // from Array
+		bool insert(Arena* pool, uint64_t idx, Value val); // from Array
 
 		const _Value& get_const_key_list(uint64_t idx);
 		const _Value& get_const_key_list(uint64_t idx) const;
@@ -564,7 +564,7 @@ namespace claujson {
 		bool change_key(const _Value& key, Value&& next_key);
 		bool change_key(uint64_t idx, Value&& next_key);
 
-		bool has_pool() const;
+		//bool has_pool() const;
 
 		explicit operator bool() const {
 			return arr;
@@ -600,8 +600,8 @@ namespace claujson {
 		_Value& operator[](const _Value& key); // if not exist key, then _Value <- is not valid.
 		const _Value& operator[](const _Value& key) const; // if not exist key, then _Value <- is not valid.
 
-		bool add_array_element(Value v);
-		bool add_object_element(Value key, Value v);
+		bool add_array_element(Arena* pool, Value v);
+		bool add_object_element(Arena* pool, Value key, Value v);
 
 		uint64_t find_by_value(const _Value& value, uint64_t start = 0) const; // find without key`s converting ( \uxxxx )
 
@@ -642,12 +642,12 @@ namespace claujson {
 		void clear();
 		void clear(uint64_t idx); // clear child[idx] ?
 
-		bool assign_value(uint64_t idx, Value val);
+		bool assign_value(Arena* pool, uint64_t idx, Value val);
 
 		[[nodiscard]]
-		bool MergeWith(StructuredPtr j, int start_offset);
+		bool MergeWith(Arena* pool, StructuredPtr j, int start_offset);
 
-		void reserve_data_list(uint64_t sz);
+		void reserve_data_list(Arena* pool, uint64_t sz);
 
 	private:
 		/*// need rename param....!

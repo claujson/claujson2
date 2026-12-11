@@ -25,7 +25,7 @@
 
 
 		struct CleanupGuard {
-			my_vector<StructuredPtr>& g;
+			std::vector<StructuredPtr>& g;
 			StructuredPtr& global;
 			State* s;
 			std::vector<Arena*>& memory_pool;
@@ -136,18 +136,7 @@
 			}
 			return true;
 		}
-		Arena* StructuredPtr::get_pool() {
-			if (type == 1) {
-				return arr->get_pool();
-			}
-			if (type == 2) {
-				return obj->get_pool();
-			}
-			if (type == 3) {
-				return pj->get_pool();
-			}
-			return nullptr;
-		}
+	
 		_Value& StructuredPtr::get_value_list(uint64_t idx) {
 			if (type == 1) {
 				return arr->get_value_list(idx);
@@ -190,9 +179,9 @@
 			}
 			return empty_value;
 		}
-		bool StructuredPtr::insert(uint64_t idx, Value val) { // from Array
+		bool StructuredPtr::insert(Arena* pool, uint64_t idx, Value val) { // from Array
 			if (type == 1) {
-				return arr->insert(idx, std::move(val));
+				return arr->insert(pool, idx, std::move(val));
 			}
 			return false;
 		}
@@ -223,21 +212,6 @@
 			}
 			return false;
 		}
-		
-		bool StructuredPtr::has_pool() const {
-			if (type == 1) {
-				return arr->has_pool();
-			}
-			if (type == 2) {
-				return obj->has_pool();
-			}
-			if (type == 3) {
-				return pj->has_pool();
-			}
-
-			return false;
-
-		}
 
 
 		bool StructuredPtr::chk_key_dup(uint64_t* idx) const {
@@ -267,27 +241,27 @@
 			return empty_value;
 		}
 
-		bool StructuredPtr::add_array_element(Value v) {
+		bool StructuredPtr::add_array_element(Arena* pool, Value v) {
 			if (type == 1) {
-				return arr->add_element(std::move(v));
+				return arr->add_element(pool, std::move(v));
 			}
 			if (type == 2) {
 				return false;
 			}
 			if (type == 3) {
-				return pj->add_array_element(std::move(v));
+				return pj->add_array_element(pool, std::move(v));
 			}
 			return false;
 		}
-		bool StructuredPtr::add_object_element(Value key, Value v) {
+		bool StructuredPtr::add_object_element(Arena* pool, Value key, Value v) {
 			if (type == 1) {
 				return false;
 			}
 			if (type == 2) {
-				return obj->add_element(std::move(key), std::move(v));
+				return obj->add_element(pool, std::move(key), std::move(v));
 			}
 			if (type == 3) {
-				return pj->add_object_element(std::move(key), std::move(v));
+				return pj->add_object_element(pool, std::move(key), std::move(v));
 			}
 			return false;
 		}
@@ -375,60 +349,60 @@
 			return;
 		}
 
-		bool StructuredPtr::assign_value(uint64_t idx, Value val) {
+		bool StructuredPtr::assign_value(Arena* pool, uint64_t idx, Value val) {
 			if (type == 1) {
-				return arr->assign_element(idx, std::move(val));
+				return arr->assign_element(pool, idx, std::move(val));
 			}
 			if (type == 2) {
-				return obj->assign_value_element(idx, std::move(val));
+				return obj->assign_value_element(pool, idx, std::move(val));
 			}
 			return false;
 		}
 
 
-		bool StructuredPtr::MergeWith(StructuredPtr j, int start_offset) {
+		bool StructuredPtr::MergeWith(Arena* pool, StructuredPtr j, int start_offset) {
 			if (type == 1) {
 				if (j.is_array()) {
-					return arr->MergeWith(j.arr, start_offset);
+					return arr->MergeWith(pool, j.arr, start_offset);
 				}
 				if (j.is_object()) {
-					return arr->MergeWith(j.obj, start_offset);
+					return arr->MergeWith(pool, j.obj, start_offset);
 				}
 				if (j.is_partial_json()) {
-					return arr->MergeWith(j.pj, start_offset);
+					return arr->MergeWith(pool, j.pj, start_offset);
 				}
 			}
 			if (type == 2) {
 				if (j.is_array()) {
-					return obj->MergeWith(j.arr, start_offset);
+					return obj->MergeWith(pool, j.arr, start_offset);
 				}
 				if (j.is_object()) {
-					return obj->MergeWith(j.obj, start_offset);
+					return obj->MergeWith(pool, j.obj, start_offset);
 				}
 				if (j.is_partial_json()) {
-					return obj->MergeWith(j.pj, start_offset);
+					return obj->MergeWith(pool, j.pj, start_offset);
 				}
 			}
 			if (type == 3) {
 				if (j.is_array()) {
-					return pj->MergeWith(j.arr, start_offset);
+					return pj->MergeWith(pool, j.arr, start_offset);
 				}
 				if (j.is_object()) {
-					return pj->MergeWith(j.obj, start_offset);
+					return pj->MergeWith(pool, j.obj, start_offset);
 				}
 				if (j.is_partial_json()) {
-					return pj->MergeWith(j.pj, start_offset);
+					return pj->MergeWith(pool, j.pj, start_offset);
 				}
 			}
 			return false;
 		}
 
-		void StructuredPtr::reserve_data_list(uint64_t sz) {
+		void StructuredPtr::reserve_data_list(Arena* pool, uint64_t sz) {
 			if (type == 1) {
-				return arr->reserve_data_list(sz);
+				return arr->reserve_data_list(pool, sz);
 			}
 			if (type == 2) {
-				return obj->reserve_data_list(sz);
+				return obj->reserve_data_list(pool, sz);
 			}
 			return;
 		}
@@ -1273,8 +1247,8 @@ namespace claujson {
 		}
 
 		// find n node.. , need rename..
-		 void Find2(const _Value& root, const uint64_t n, uint64_t& idx, bool chk_hint, uint64_t& _len, my_vector<uint64_t>& offset,
-			 my_vector<uint64_t>& offset2, my_vector<StructuredPtr>& out, my_vector<int>& hint) {
+		 void Find2(const _Value& root, const uint64_t n, uint64_t& idx, bool chk_hint, uint64_t& _len, std::vector<uint64_t>& offset,
+			 std::vector<uint64_t>& offset2, std::vector<StructuredPtr>& out, std::vector<int>& hint) {
 			if (idx >= n) {
 				return;
 			}
@@ -1397,18 +1371,18 @@ namespace claujson {
 				for (uint64_t i = idx + 1; i < len; ++i) {
 					if (parent.get_value_list(i).is_structured()) {
 						if (parent.is_array()) {
-							out->add_array_element(std::move(parent.get_value_list(i)));
+							out->add_array_element(pool, std::move(parent.get_value_list(i)));
 						}
 						else {
-							out->add_object_element(std::move(parent.get_key_list(i)), std::move(parent.get_value_list(i)));
+							out->add_object_element(pool, std::move(parent.get_key_list(i)), std::move(parent.get_value_list(i)));
 						}
 					}
 					else {
 						if (parent.get_key_list(i).is_str() == false) {
-							out->add_array_element(std::move(parent.get_value_list(i)));
+							out->add_array_element(pool, std::move(parent.get_value_list(i)));
 						}
 						else { // out->is_object
-							out->add_object_element(std::move(parent.get_key_list(i)), std::move(parent.get_value_list(i)));
+							out->add_object_element(pool, std::move(parent.get_key_list(i)), std::move(parent.get_value_list(i)));
 						}
 					}
 				}*/
@@ -1444,10 +1418,10 @@ namespace claujson {
 					bool flag = false;
 					if (len > 0 && out->get_value_list(0).is_virtual()) {
 						if (temp.is_array()) {
-							temp.add_array_element(std::move(out->get_value_list(0)));
+							temp.add_array_element(pool, std::move(out->get_value_list(0)));
 						}
 						else {
-							temp.add_object_element(_Value(), std::move(out->get_value_list(0)));
+							temp.add_object_element(pool, _Value(), std::move(out->get_value_list(0)));
 						}
 						--len;
 						flag = true;
@@ -1457,7 +1431,7 @@ namespace claujson {
 
 					if (temp.is_array()) {
 						if (flag) {
-							temp.arr->arr_vec.insert(out->arr_vec.begin(), out->arr_vec.end());
+							temp.arr->arr_vec.insert(pool, out->arr_vec.begin(), out->arr_vec.end());
 						}
 						else {
 							temp.arr->arr_vec = std::move(out->arr_vec);
@@ -1475,7 +1449,7 @@ namespace claujson {
 					}
 					else { // is_object
 						if (flag) {
-							temp.obj->obj_data.insert(out->obj_data.begin(), out->obj_data.end());
+							temp.obj->obj_data.insert(pool, out->obj_data.begin(), out->obj_data.end());
 						}
 						else {
 							temp.obj->obj_data = std::move(out->obj_data);
@@ -1498,31 +1472,31 @@ namespace claujson {
 						if (out->get_value_list(i).is_structured()) {
 
 							if (temp.is_array()) {
-								temp.add_array_element(std::move(out->get_value_list(i)));
+								temp.add_array_element(pool, std::move(out->get_value_list(i)));
 							}
 							else {
 								if (out->get_value_list(i).is_virtual()) {
 									temp.add_object_element(_Value(), std::move(out->get_value_list(i)));
 								}
 								else {
-									temp.add_object_element(std::move(out->get_key_list(i)), std::move(out->get_value_list(i)));
+									temp.add_object_element(pool, std::move(out->get_key_list(i)), std::move(out->get_value_list(i)));
 								}
 							}
 						}
 						else {
 							if (temp.is_object()) {
-								temp.add_object_element(std::move(out->get_key_list(i)),
+								temp.add_object_element(pool, std::move(out->get_key_list(i)),
 									std::move(out->get_value_list(i)));
 							}
 							else {
-								temp.add_array_element(std::move(out->get_value_list(i)));
+								temp.add_array_element(pool, std::move(out->get_value_list(i)));
 							}
 						}
 					}
 					*/
 
 					out->clear();
-					out->add_array_element(std::move(vrt));
+					out->add_array_element(pool, std::move(vrt));
 				}
 
 				//for (long long i = (long long)parent.get_data_size() - 1; i > idx; --i) {
@@ -1536,8 +1510,8 @@ namespace claujson {
 			result = StructuredPtr(out);
 		}
 
-		 my_vector<claujson::StructuredPtr> Divide2(Arena* pool, uint64_t n, claujson::_Value& j, my_vector<claujson::StructuredPtr>& result, 
-			 my_vector<int>& hint) {
+		std::vector<claujson::StructuredPtr> Divide2(Arena* pool, uint64_t n, claujson::_Value& j, my_vector<claujson::StructuredPtr>& result,
+			 std::vector<int>& hint) {
 			if (j.is_structured() == false) {
 				return { };
 			}
@@ -1558,16 +1532,16 @@ namespace claujson {
 				return { };
 			}
 
-			my_vector<uint64_t> offset(n - 1);
+			std::vector<uint64_t> offset(n - 1);
 
 			for (uint64_t i = 0; i < offset.size(); ++i) {
 				offset[i] = len / n;
 			}
 			offset.back() = len - len / n * (n - 1);
 
-			hint = my_vector<int>(n - 1);
+			hint = std::vector<int>(n - 1);
 
-			my_vector<claujson::StructuredPtr> pos(n);
+			std::vector<claujson::StructuredPtr> pos(n);
 
 			a = std::chrono::steady_clock::now();
 			{
@@ -1587,7 +1561,7 @@ namespace claujson {
 			}
 
 
-			my_vector<StructuredPtr> temp_parent(n);
+			std::vector<StructuredPtr> temp_parent(n);
 			{
 				uint64_t i = 0;
 				for (; i < n - 1; ++i) {
@@ -1596,7 +1570,7 @@ namespace claujson {
 						for (uint64_t j = 0; j < i; ++j) {
 							int op = 0;
 							
-							Merge2(temp_parent[j], result[j], &temp_parent[j + 1], op);
+							Merge2(pool, temp_parent[j], result[j], &temp_parent[j + 1], op);
 
 						}
 
@@ -1619,7 +1593,7 @@ namespace claujson {
 					for (uint64_t j = 0; j < i; ++j) {
 						int op = 0;
 						
-						Merge2(temp_parent[j], result[j], &temp_parent[j + 1], op);
+						Merge2(pool, temp_parent[j], result[j], &temp_parent[j + 1], op);
 					}
 
 					for (uint64_t j = 0; j < result.size(); ++j) {
@@ -1636,7 +1610,7 @@ namespace claujson {
 			return pos;
 		}
 
-		static MergeStatus Merge(StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next)
+		static MergeStatus Merge(Arena* pool, StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next)
 		{
 			// check!!
 			while (ut.get_data_size() >= 1
@@ -1671,7 +1645,7 @@ namespace claujson {
 					++start_offset;
 				}
 
-				bool e = !_next.MergeWith(_ut, start_offset);
+				bool e = !_next.MergeWith(pool, _ut, start_offset);
 				if (e) {
 					return MergeStatus::MERGE_ERROR;
 				}
@@ -1703,7 +1677,7 @@ namespace claujson {
 			}
 		}
 
-		MergeStatus Merge2(StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next, int& op)
+		MergeStatus Merge2(Arena* pool, StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next, int& op)
 		{
 
 			if (!ut) {
@@ -1744,7 +1718,7 @@ namespace claujson {
 					++start_offset;
 				}
 
-				bool e = !_next.MergeWith(_ut, start_offset);
+				bool e = !_next.MergeWith(pool, _ut, start_offset);
 				if (e) {
 					return MergeStatus::MERGE_ERROR;
 				}
@@ -1867,7 +1841,7 @@ namespace claujson {
 					if (e) {
 						CLAUJSON_FAIL(false, "not valid value");
 					}
-					nowUT.add_array_element(std::move(_data));
+					nowUT.add_array_element(pool, std::move(_data));
 
 					//nowUT.add_item_type(data.buf_idx, data.next_buf_idx, buf, data.token_idx, use_lex_string);
 
@@ -1891,12 +1865,12 @@ namespace claujson {
 					_Value obj;
 					obj = Array::Make(pool);
 
-					nowUT.add_object_element(std::move(_key), std::move(obj));
+					nowUT.add_object_element(pool, std::move(_key), std::move(obj));
 
 					key.is_key = false;
 				}
 				else {
-					nowUT.add_array_element(Array::Make(pool));
+					nowUT.add_array_element(pool, Array::Make(pool));
 				}
 
 				class StructuredPtr pTemp = nowUT.get_value_list(nowUT.get_data_size() - 1);
@@ -1905,7 +1879,7 @@ namespace claujson {
 
 				/// initial new nestedUT.
 				nowUT = pTemp;
-				nowUT.reserve_data_list(count_vec[left_no++]);
+				nowUT.reserve_data_list(pool, count_vec[left_no++]);
 			}
 
 			if (buf[*p] == ']') {
@@ -1939,7 +1913,7 @@ namespace claujson {
 				if (e) {
 					CLAUJSON_FAIL(false, "not valid value");
 				}
-				nowUT.add_array_element(std::move(_data));
+				nowUT.add_array_element(pool, std::move(_data));
 
 				++p; // pass value
 
@@ -1974,24 +1948,24 @@ namespace claujson {
 
 					StructuredPtr ut = _ut;
 					uint64_t len = nowUT.get_data_size();
-					ut.reserve_data_list(len);
+					ut.reserve_data_list(pool, len);
 
 					if (len > 0 && nowUT.get_value_list(0).is_virtual()) {
-						ut.add_array_element(std::move(nowUT.get_value_list(0)));
+						ut.add_array_element(pool, std::move(nowUT.get_value_list(0)));
 						--len;
 					}
 
 					for (uint64_t i = 0; i < len; ++i) {
 						if (nowUT.get_value_list(i).is_structured()) {
-							ut.add_array_element(std::move(nowUT.get_value_list(i)));
+							ut.add_array_element(pool, std::move(nowUT.get_value_list(i)));
 						}
 						else {
-							ut.add_array_element(std::move(nowUT.get_value_list(i)));
+							ut.add_array_element(pool, std::move(nowUT.get_value_list(i)));
 						}
 					}
 
 					nowUT.clear();
-					nowUT.add_array_element(std::move(_ut)); // this nowUT is always PartialJson?
+					nowUT.add_array_element(pool, std::move(_ut)); // this nowUT is always PartialJson?
 				}
 				else {
 					braceNum--;
@@ -2021,12 +1995,12 @@ namespace claujson {
 					_Value obj;
 					obj = Object::Make(pool);
 
-					nowUT.add_object_element(std::move(_key), std::move(obj));
+					nowUT.add_object_element(pool, std::move(_key), std::move(obj));
 
 					key.is_key = false;
 				}
 				else {
-					nowUT.add_array_element(Object::Make(pool));
+					nowUT.add_array_element(pool, Object::Make(pool));
 				}
 
 
@@ -2037,7 +2011,7 @@ namespace claujson {
 
 				/// initial new nestedUT.
 				nowUT = pTemp;
-				nowUT.reserve_data_list(count_vec[left_no++]);
+				nowUT.reserve_data_list(pool, count_vec[left_no++]);
 			}
 
 			if (buf[*p] == '}') {
@@ -2105,7 +2079,7 @@ namespace claujson {
 						CLAUJSON_FAIL(false, "not valid value");
 					}
 				}
-				nowUT.add_object_element(std::move(_key), std::move(_data));
+				nowUT.add_object_element(pool, std::move(_key), std::move(_data));
 
 				//nowUT.add_item_type(key.buf_idx, key.next_buf_idx, data.buf_idx, data.next_buf_idx, buf, key.token_idx, data.token_idx, use_lex_string);
 				key.is_key = false;
@@ -2144,30 +2118,30 @@ namespace claujson {
 
 					StructuredPtr ut = _ut;
 					uint64_t len = nowUT.get_data_size();
-					ut.reserve_data_list(len);
+					ut.reserve_data_list(pool, len);
 
 					if (len > 0 && nowUT.get_value_list(0).is_virtual()) {
-						ut.add_object_element(_Value(), std::move(nowUT.get_value_list(0)));
+						ut.add_object_element(pool, _Value(), std::move(nowUT.get_value_list(0)));
 						--len;
 					}
 
 					for (uint64_t i = 0; i < len; ++i) {
 						if (nowUT.get_value_list(i).is_structured()) {
 							if (nowUT.get_value_list(i).is_virtual()) {
-								ut.add_object_element(_Value(), std::move(nowUT.get_value_list(i)));
+								ut.add_object_element(pool, _Value(), std::move(nowUT.get_value_list(i)));
 							}
 							else {
-								ut.add_object_element(std::move(nowUT.get_key_list(i)), std::move(nowUT.get_value_list(i)));
+								ut.add_object_element(pool, std::move(nowUT.get_key_list(i)), std::move(nowUT.get_value_list(i)));
 							}
 						}
 						else {
-							ut.add_object_element(std::move(nowUT.get_key_list(i)),
+							ut.add_object_element(pool, std::move(nowUT.get_key_list(i)),
 								std::move(nowUT.get_value_list(i)));
 						}
 					}
 
 					nowUT.clear();
-					nowUT.add_array_element(std::move(_ut)); // this nowUT is always PartialJson?
+					nowUT.add_array_element(pool, std::move(_ut)); // this nowUT is always PartialJson?
 				}
 				else {
 					braceNum--;
@@ -2240,7 +2214,7 @@ namespace claujson {
 								if (e) {
 									CLAUJSON_FAIL(false, "not valid value");
 								}
-								nowUT.add_object_element(std::move(_key), std::move(_data));
+								nowUT.add_object_element(pool, std::move(_key), std::move(_data));
 								key.is_key = false;
 							}
 							else {
@@ -2250,7 +2224,7 @@ namespace claujson {
 								if (e) {
 									CLAUJSON_FAIL(false, "not valid value");
 								}
-								nowUT.add_array_element(std::move(_data));
+								nowUT.add_array_element(pool, std::move(_data));
 							}
 						}
 					}
@@ -2276,7 +2250,7 @@ namespace claujson {
 						else {
 							arr_or_obj = Array::Make(pool);
 						}
-						nowUT.add_object_element(std::move(_key), std::move(arr_or_obj));
+						nowUT.add_object_element(pool, std::move(_key), std::move(arr_or_obj));
 						key.is_key = false;
 					}
 					else {
@@ -2288,7 +2262,7 @@ namespace claujson {
 							arr_or_obj = Array::Make(pool);
 						}
 
-						nowUT.add_array_element(std::move(arr_or_obj)); // add_user_type(type == '{' ? _ValueType::OBJECT : _ValueType::ARRAY, pool);
+						nowUT.add_array_element(pool, std::move(arr_or_obj)); // add_user_type(type == '{' ? _ValueType::OBJECT : _ValueType::ARRAY, pool);
 					}
 
 					class StructuredPtr pTemp = nowUT.get_value_list(nowUT.get_data_size() - 1);
@@ -2320,7 +2294,7 @@ namespace claujson {
 
 						if (len > 0 && nowUT.get_value_list(0).is_virtual()) {
 							if (ut.is_array()) {
-								ut.add_array_element(std::move(nowUT.get_value_list(0)));
+								ut.add_array_element(pool, std::move(nowUT.get_value_list(0)));
 							}
 							else { // ut->is_object()
 								ut.add_object_element(_Value(), std::move(nowUT.get_value_list(0)));
@@ -2331,30 +2305,30 @@ namespace claujson {
 						for (uint64_t i = 0; i < len; ++i) {
 							if (nowUT.get_value_list(i).is_structured()) {
 								if (ut.is_array()) {
-									ut.add_array_element(std::move(nowUT.get_value_list(i)));
+									ut.add_array_element(pool, std::move(nowUT.get_value_list(i)));
 								}
 								else { // ut->is_object()
 									if (nowUT.get_value_list(i).is_virtual()) {
 										ut.add_object_element(_Value(), std::move(nowUT.get_value_list(i)));
 									}
 									else {
-										ut.add_object_element(std::move(nowUT.get_key_list(i)), std::move(nowUT.get_value_list(i)));
+										ut.add_object_element(pool, std::move(nowUT.get_key_list(i)), std::move(nowUT.get_value_list(i)));
 									}
 								}
 							}
 							else {
 								if (ut.is_object()) {
-									ut.add_object_element(std::move(nowUT.get_key_list(i)),
+									ut.add_object_element(pool, std::move(nowUT.get_key_list(i)),
 										std::move(nowUT.get_value_list(i)));
 								}
 								else {
-									ut.add_array_element(std::move(nowUT.get_value_list(i)));
+									ut.add_array_element(pool, std::move(nowUT.get_value_list(i)));
 								}
 							}
 						}
 
 						nowUT.clear();
-						nowUT.add_array_element(std::move(_ut)); // this nowUT is always PartialJson.
+						nowUT.add_array_element(pool, std::move(_ut)); // this nowUT is always PartialJson.
 					}
 					else {
 						braceNum--;
@@ -2397,7 +2371,7 @@ namespace claujson {
 		 bool _LoadData(_Value& global, Arena* _global_memory_pool, char* buf, uint64_t buf_len,
 
 			_simdjson::internal::dom_parser_implementation* imple, int64_t& length,
-			my_vector<int64_t>& start, uint64_t* count_vec,
+			std::vector<int64_t>& start, uint64_t* count_vec,
 
 			 uint64_t parse_num, State* s) // first, strVec.empty() must be true!!
 		{	
@@ -2417,7 +2391,7 @@ namespace claujson {
 			 bool is_first = !s || s->is_first();
 			 bool is_last = !s || s->is_last();
 
-			my_vector<StructuredPtr> __global;
+			std::vector<StructuredPtr> __global;
 			std::vector<Arena*> memory_pool;
  
 			CleanupGuard guard{ __global, _global, s, memory_pool };
@@ -2450,7 +2424,7 @@ namespace claujson {
 					std::sort(pivots.begin(), pivots.end());
 					pivots.erase(std::unique(pivots.begin(), pivots.end()), pivots.end());
 
-					my_vector<StructuredPtr> next(pivots.size() - 1);
+					std::vector<StructuredPtr> next(pivots.size() - 1);
 					{
 						memory_pool = std::vector<Arena*>(pivots.size() - 1);
 						
@@ -2473,13 +2447,13 @@ namespace claujson {
 							memory_pool = s->get_pool(memory_pool.size());
 						}
 
-						__global = my_vector<StructuredPtr>(pivots.size() - 1);
+						__global = std::vector<StructuredPtr>(pivots.size() - 1);
 						for (uint64_t i = 0; i < __global.size(); ++i) {
 							__global[i] = (new PartialJson(memory_pool[i]));
 						}
 
-						my_vector<std::future<bool>> result(pivots.size() - 1);
-						my_vector<int> err(pivots.size() - 1);
+						std::vector<std::future<bool>> result(pivots.size() - 1);
+						std::vector<int> err(pivots.size() - 1);
 
 						auto a = std::chrono::steady_clock::now();
 											
@@ -2565,7 +2539,7 @@ namespace claujson {
 							}
 
 							if (!s) {
-								MergeStatus err = Merge(_global, __global[start], &next[start]);
+								MergeStatus err = Merge(_global_memory_pool, _global, __global[start], &next[start]);
 
 								if (MergeStatus::MERGE_ERROR == err) {
 									CLAUJSON_FAIL(false, "error in merge");
@@ -2580,7 +2554,7 @@ namespace claujson {
 									// linearly merge and error check...
 									uint64_t before = i - 1;
 
-									MergeStatus err = Merge(next[before], __global[i], &next[i]);
+									MergeStatus err = Merge(_global_memory_pool, next[before], __global[i], &next[i]);
 
 									if (MergeStatus::MERGE_ERROR == err) {
 										CLAUJSON_FAIL(false, "error in merge");
@@ -2714,7 +2688,7 @@ namespace claujson {
 		 bool parse(_Value& global, Arena* _global_memory_pool ,char* buf, uint64_t buf_len,
 
 			_simdjson::internal::dom_parser_implementation* imple,
-			int64_t length, my_vector<int64_t>& start, uint64_t* count_vec, 
+			int64_t length, std::vector<int64_t>& start, uint64_t* count_vec, 
 
 			 uint64_t thr_num, State* s) {
 
@@ -2725,9 +2699,9 @@ namespace claujson {
 
 	private:
 		//                         
-		 static void _write(StrStream& stream, const _Value& data, my_vector<StructuredPtr>& chk_list, const int depth, bool pretty);
+		 static void _write(StrStream& stream, const _Value& data, std::vector<StructuredPtr>& chk_list, const int depth, bool pretty);
 		 static void _write(StrStream& stream, const _Value& data, const int depth, bool pretty); 
-		 static void _write2(StrStream& stream, const _Value& data, my_vector<StructuredPtr>& chk_list, const int depth, bool pretty); // for test
+		 static void _write2(StrStream& stream, const _Value& data, std::vector<StructuredPtr>& chk_list, const int depth, bool pretty); // for test
 
 		 static void write_(StrStream& stream, const _Value& global, StructuredPtr temp, bool pretty, bool hint);
 
@@ -2865,7 +2839,7 @@ namespace claujson {
 	}
 
 		//                           
-	void LoadData2::_write(StrStream& stream, const _Value& data, my_vector<StructuredPtr>& chk_list, const int depth, bool pretty) {
+	void LoadData2::_write(StrStream& stream, const _Value& data, std::vector<StructuredPtr>& chk_list, const int depth, bool pretty) {
 		StructuredPtr ut;
 
 		if (data.is_structured()) {
@@ -3107,7 +3081,7 @@ namespace claujson {
 		}
 	}
 
-	void LoadData2::_write2(StrStream& stream, const _Value& data, my_vector<StructuredPtr>& chk_list, const int depth, bool pretty) {
+	void LoadData2::_write2(StrStream& stream, const _Value& data, std::vector<StructuredPtr>& chk_list, const int depth, bool pretty) {
 		StructuredPtr _ut;
 
 		if (data.is_structured()) {
@@ -3291,7 +3265,7 @@ namespace claujson {
 
 	void LoadData2::write_(StrStream& _stream, const _Value& global, StructuredPtr temp, bool pretty, bool hint) {
 		StrStream stream = std::move(_stream);
-		my_vector<StructuredPtr> chk_list; // point for division?, virtual nodes? }}}?
+		std::vector<StructuredPtr> chk_list; // point for division?, virtual nodes? }}}?
 
 		{
 			while (temp) {
@@ -3359,21 +3333,21 @@ namespace claujson {
 		}
 
 		//my_vector<claujson::StructuredPtr> temp(thr_num, nullptr); //
-		my_vector<claujson::StructuredPtr> temp_parent(thr_num);
+		std::vector<claujson::StructuredPtr> temp_parent(thr_num);
 		
 		auto a = std::chrono::steady_clock::now();
 		
-		my_vector<claujson::StructuredPtr> result(thr_num - 1);
+		std::vector<claujson::StructuredPtr> result(thr_num - 1);
 
-		my_vector<int> hint(thr_num - 1);
+		std::vector<int> hint(thr_num - 1);
 		bool quit = false;
 
-		my_vector<claujson::StructuredPtr> pos(thr_num);
+		std::vector<claujson::StructuredPtr> pos(thr_num);
 
-		my_vector<claujson::StrStream> stream(thr_num);
+		std::vector<claujson::StrStream> stream(thr_num);
 
 		//my_vector<std::thread> thr(thr_num);
-		my_vector<std::future<void>> thr_result(thr_num);
+		std::vector<std::future<void>> thr_result(thr_num);
 
 		//temp = Divide2(thr_num, j, result, hint);
 		
@@ -3402,16 +3376,16 @@ namespace claujson {
 					break;
 				}
 
-				my_vector<uint64_t> offset(n - 1);
+				std::vector<uint64_t> offset(n - 1);
 
 				for (uint64_t i = 0; i < offset.size(); ++i) {
 					offset[i] = len / n;
 				}
 				offset.back() = len - len / n * (n - 1);
 
-				hint = my_vector<int>(n - 1);
+				hint = std::vector<int>(n - 1);
 
-				my_vector<claujson::StructuredPtr> pos(n);
+				std::vector<claujson::StructuredPtr> pos(n);
 
 				a = std::chrono::steady_clock::now();
 				{
@@ -3447,7 +3421,7 @@ namespace claujson {
 							for (uint64_t j = 0; j < i; ++j) {
 								int op = 0;
 
-								Merge2(temp_parent[j], result[j], &temp_parent[j + 1], op);
+								Merge2(memory_pool, temp_parent[j], result[j], &temp_parent[j + 1], op);
 
 							}
 
@@ -3489,7 +3463,7 @@ namespace claujson {
 
 							int op = 0;
 
-							Merge2(temp_parent[j], result[j], &temp_parent[j + 1], op);
+							Merge2(memory_pool, temp_parent[j], result[j], &temp_parent[j + 1], op);
 
 
 						}
@@ -3548,10 +3522,10 @@ namespace claujson {
 		a = std::chrono::steady_clock::now();
 		int op = 0;
 
-		Merge2(temp_parent[0], result[0], &temp_parent[1], op);
+		Merge2(memory_pool, temp_parent[0], result[0], &temp_parent[1], op);
 
 		for (uint64_t i = 1; i < thr_num - 1; ++i) {
-			Merge2(temp_parent[i], result[i], &temp_parent[i + 1], op);
+			Merge2(memory_pool, temp_parent[i], result[i], &temp_parent[i + 1], op);
 			op = 0;
 		}
 		b = std::chrono::steady_clock::now();
@@ -3809,7 +3783,7 @@ namespace claujson {
 		auto a = std::chrono::steady_clock::now();
 		auto b = std::chrono::steady_clock::now();
 
-		my_vector<claujson::StrStream> stream(thr_num);
+		std::vector<claujson::StrStream> stream(thr_num);
 
 		a = std::chrono::steady_clock::now();
 		uint64_t size = Size2(j);
@@ -3828,8 +3802,8 @@ namespace claujson {
 		log << info << "size... " << size << "\n";
 		a = std::chrono::steady_clock::now();
 		
-		my_vector<uint64_t> start(thr_num + 1);
-		my_vector<uint64_t> last(thr_num);
+		std::vector<uint64_t> start(thr_num + 1);
+		std::vector<uint64_t> last(thr_num);
 		
 		{
 			std::vector<uint64_t> _set; // remove dup.
@@ -3863,9 +3837,9 @@ namespace claujson {
 			thr_num = start.size() - 1;
 		}
 
-		my_vector<std::future<void>> thr_result(thr_num);
+		std::vector<std::future<void>> thr_result(thr_num);
 		if (pretty) {
-			my_vector<std::thread> thread_print(thr_num);
+			std::vector<std::thread> thread_print(thr_num);
 
 			for (uint64_t i = 0; i < thread_print.size(); ++i) {  // end[i] ?
 				thr_result[i] = pool->enqueue(print_pretty, view_arr + start[i], view_arr + last[i], std::ref(stream[i]));
@@ -3876,7 +3850,7 @@ namespace claujson {
 			}
 		}
 		else {
-			my_vector<std::thread> thread_print(thr_num);
+			std::vector<std::thread> thread_print(thr_num);
 			
 			for (uint64_t i = 0; i < thread_print.size(); ++i) {
 				thr_result[i] = pool->enqueue(print, view_arr + start[i], view_arr + last[i], std::ref(stream[i]));
@@ -4407,7 +4381,7 @@ namespace claujson {
 		return true;
 	}
 
-	bool is_valid(_simdjson::dom::parser_for_claujson& dom_parser, uint64_t middle, my_vector<int>* _is_array = nullptr, int* err = nullptr) {
+	bool is_valid(_simdjson::dom::parser_for_claujson& dom_parser, uint64_t middle, std::vector<int>* _is_array = nullptr, int* err = nullptr) {
 
 		const auto& buf = dom_parser.raw_buf();
 		const auto buf_len = dom_parser.raw_len();
@@ -4415,7 +4389,7 @@ namespace claujson {
 		auto* simdjson_imple = dom_parser.raw_implementation().get();
 		uint64_t idx = 0;
 		uint64_t depth = 0;
-		my_vector<int> is_array;
+		std::vector<int> is_array;
 
 		is_array.reserve(1024);
 
@@ -4708,14 +4682,14 @@ namespace claujson {
 
 		return true;
 	}
-	bool is_valid_reverse(_simdjson::dom::parser_for_claujson& dom_parser, int64_t middle, my_vector<int>* _is_array = nullptr, int* err = nullptr) { // str[middle] == ','
+	bool is_valid_reverse(_simdjson::dom::parser_for_claujson& dom_parser, int64_t middle, std::vector<int>* _is_array = nullptr, int* err = nullptr) { // str[middle] == ','
 
 		const auto& buf = dom_parser.raw_buf();
 
 		auto* simdjson_imple = dom_parser.raw_implementation().get();
 		int64_t idx = simdjson_imple->n_structural_indexes - 1;
 		uint64_t depth = 0;
-		my_vector<int> is_array;
+		std::vector<int> is_array;
 
 		is_array.reserve(1024);
 
@@ -5119,7 +5093,7 @@ namespace claujson {
 			uint64_t idx = 0;
 			uint64_t depth = 0;
 
-			my_vector<_Value*> _stack;  // [depth-1] : 현재 컨테이너 포인터
+			std::vector<_Value*> _stack;  // [depth-1] : 현재 컨테이너 포인터
 			_stack.reserve(1024);
 
 			_Value _key;
@@ -5207,7 +5181,7 @@ namespace claujson {
 
 				case '{':
 					max_depth = std::max(max_depth, ++count_);
-					_stack[depth - 1]->as_object()->add_element(
+					_stack[depth - 1]->as_object()->add_element(d.GetAllocator(),
 						std::move(_key), Object::Make(d.GetAllocator()));
 					if (buf[simdjson_imple->structural_indexes[idx]] == '}') {
 						++idx; --count_; break;
@@ -5222,7 +5196,7 @@ namespace claujson {
 
 				case '[':
 					max_depth = std::max(max_depth, ++count_);
-					_stack[depth - 1]->as_object()->add_element(
+					_stack[depth - 1]->as_object()->add_element(d.GetAllocator(),
 						std::move(_key), Array::Make(d.GetAllocator()));
 					if (buf[simdjson_imple->structural_indexes[idx]] == ']') {
 						++idx; --count_; break;
@@ -5248,7 +5222,7 @@ namespace claujson {
 					auto next_idx = simdjson_imple->structural_indexes[idx];
 					Convert(d.GetAllocator(), _value, &value - buf, next_idx, false, buf, 1, e);
 					if (e) { log << warn << "convert error"; return { false, 11 }; }
-					_stack[depth - 1]->as_object()->add_element(
+					_stack[depth - 1]->as_object()->add_element(d.GetAllocator(),
 						std::move(_key), std::move(_value));
 				}
 				break;
@@ -5300,7 +5274,7 @@ namespace claujson {
 
 				case '{':
 					max_depth = std::max(max_depth, ++count_);
-					_stack[depth - 1]->as_array()->add_element(
+					_stack[depth - 1]->as_array()->add_element(d.GetAllocator(),
 						Object::Make(d.GetAllocator()));
 					if (buf[simdjson_imple->structural_indexes[idx]] == '}') {
 						++idx;  --count_; break;
@@ -5315,7 +5289,7 @@ namespace claujson {
 
 				case '[':
 					max_depth = std::max(max_depth, ++count_);
-					_stack[depth - 1]->as_array()->add_element(
+					_stack[depth - 1]->as_array()->add_element(d.GetAllocator(),
 						Array::Make(d.GetAllocator()));
 					if (buf[simdjson_imple->structural_indexes[idx]] == ']') {
 						++idx; --count_; break;
@@ -5341,7 +5315,7 @@ namespace claujson {
 					auto next_idx = simdjson_imple->structural_indexes[idx];
 					Convert(d.GetAllocator(), _value, &value - buf, next_idx, false, buf, 1, e);
 					if (e) { log << warn << "convert error"; return { false, 19 }; }
-					_stack[depth - 1]->as_array()->add_element(std::move(_value));
+					_stack[depth - 1]->as_array()->add_element(d.GetAllocator(), std::move(_value));
 				}
 				break;
 				}
@@ -5382,7 +5356,8 @@ namespace claujson {
 
 		_Value ut; //
 
-		my_vector<StructuredPtr> _stack(pool, 0, 1024); //
+		std::vector<StructuredPtr> _stack; //
+		_stack.reserve(1024);
 		
 		bool cont = true; // continue
 
@@ -5533,7 +5508,7 @@ namespace claujson {
 
 			switch (value) {
 			case '{':
-				_stack.back().add_object_element(
+				_stack.back().add_object_element(pool,
 					std::move(_key), Object::Make(pool));
 
 				{
@@ -5547,7 +5522,7 @@ namespace claujson {
 				}
 				break;
 			case '[':
-				_stack.back().add_object_element(
+				_stack.back().add_object_element(pool,
 					std::move(_key), Array::Make(pool));
 
 				{
@@ -5585,7 +5560,7 @@ namespace claujson {
 				Convert(pool, _value, &value - buf, next_idx, false, buf, 1, e);
 				if (e) { log << warn << "convert error"; return { false, 11 }; }
 				
-				_stack.back().add_object_element(
+				_stack.back().add_object_element(pool,
 					std::move(_key), std::move(_value));
 			}
 			break;
@@ -5658,7 +5633,7 @@ namespace claujson {
 			if (ch == '}') {
 				// virtual object
 				_Value vo = Object::MakeVirtual(pool);
-				vo.as_object()->add_element(_Value(), std::move(ut));
+				vo.as_object()->add_element(pool, _Value(), std::move(ut));
 				ut.clear(false);
 				ut = std::move(vo);
 
@@ -5667,7 +5642,7 @@ namespace claujson {
 			else if (ch == ']') {
 				// virtual array
 				_Value va = Array::MakeVirtual(pool);
-				va.as_array()->add_element(std::move(ut));
+				va.as_array()->add_element(pool, std::move(ut));
 				ut.clear(false);
 				ut = std::move(va);
 
@@ -5677,8 +5652,8 @@ namespace claujson {
 				ch = buf[simdjson_imple->structural_indexes[idx++]];
 				if (ch == '{' || ch == '[') {
 					_Value va = Array::MakeVirtual(pool);
-					va.as_array()->add_element(std::move(ut));
-					va.as_array()->add_element(ch == '{' ? Object::Make(pool) : Array::Make(pool));
+					va.as_array()->add_element(pool, std::move(ut));
+					va.as_array()->add_element(pool, ch == '{' ? Object::Make(pool) : Array::Make(pool));
 					ut.clear(false);
 					ut = std::move(va);
 
@@ -5708,7 +5683,7 @@ namespace claujson {
 						idx = idx - 2;
 						// virtual object
 						_Value vo = Object::MakeVirtual(pool);
-						vo.as_object()->add_element(_Value(), std::move(ut));
+						vo.as_object()->add_element(pool, _Value(), std::move(ut));
 						ut.clear(false);
 						ut = std::move(vo);
 
@@ -5720,7 +5695,7 @@ namespace claujson {
 						idx = idx - 2;
 						// virtual array
 						_Value va = Array::MakeVirtual(pool);
-						va.as_array()->add_element(std::move(ut));
+						va.as_array()->add_element(pool, std::move(ut));
 						ut.clear(false);
 						ut = std::move(va);
 
@@ -5778,7 +5753,7 @@ namespace claujson {
 
 			switch (value) {
 			case '{':
-				_stack.back().add_array_element(
+				_stack.back().add_array_element(pool, 
 					Object::Make(pool));
 				if (!cont) {
 					goto document_end;
@@ -5794,7 +5769,7 @@ namespace claujson {
 				} 
 
 			case '[':
-				_stack.back().add_array_element(
+				_stack.back().add_array_element(pool,
 					Array::Make(pool));
 				if (!cont) {
 					goto document_end;
@@ -5834,7 +5809,7 @@ namespace claujson {
 
 				Convert(pool, _value, &value - buf, next_idx, false, buf, 1, e);
 				if (e) { log << warn << "convert error"; return { false, 19 }; }
-				_stack.back().add_array_element(std::move(_value));
+				_stack.back().add_array_element(pool, std::move(_value));
 			}
 			break;
 			}
@@ -5890,7 +5865,7 @@ namespace claujson {
 		return { true, 0 };
 	}
 
-	int Merge(StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next)
+	int Merge(Arena* pool, StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next)
 	{
 		// check!!
 		while (ut.get_data_size() >= 1
@@ -5923,7 +5898,7 @@ namespace claujson {
 				++start_offset;
 			}
 
-			_next.MergeWith(_ut, start_offset);
+			_next.MergeWith(pool, _ut, start_offset);
 
 			if (_ut.get_data_size() > 0 && _ut.get_value_list(0).is_structured() && _ut.get_value_list(0).is_virtual()) {
 				//clean(_ut.get_value_list(0));
@@ -5992,9 +5967,9 @@ namespace claujson {
 
 			std::vector<uint64_t> _set;
 
-			my_vector<int64_t> start(thr_num + 1);
+			std::vector<int64_t> start(thr_num + 1);
 			//	my_vector<uint64_t> start(thr_num + 1);
-			my_vector<uint64_t> last(thr_num);
+			std::vector<uint64_t> last(thr_num);
 
 			for (uint64_t t = 1; t < thr_num; ++t) {
 				uint64_t middle = token_length / thr_num * t;
@@ -6024,9 +5999,9 @@ namespace claujson {
 				last[i] = start[i + 1];
 			}
 
-			my_vector<std::future<std::pair<bool, uint64_t>>> thr_result(_set.size());
-			my_vector<StructuredPtr> last_parent(_set.size());
-			my_vector<_Value> uts(_set.size());
+			std::vector<std::future<std::pair<bool, uint64_t>>> thr_result(_set.size());
+			std::vector<StructuredPtr> last_parent(_set.size());
+			std::vector<_Value> uts(_set.size());
 
 
 			std::vector<std::vector<BlockManager<Arena::Block>>> divided = d.GetAllocator()->DivideBlock();
@@ -6077,7 +6052,7 @@ namespace claujson {
 				}
 
 				for (uint64_t i = 1; i < uts.size(); ++i) {
-					int merge_result = Merge(last_parent[i - 1], uts[i], &last_parent[i]);
+					int merge_result = Merge(d.GetAllocator(), last_parent[i - 1], uts[i], &last_parent[i]);
 
 					if (-1 == merge_result) {
 						log << warn << "chk " << i << "\n";
@@ -6164,7 +6139,7 @@ namespace claujson {
 			d.pool->Clear(); //
 			ut = _Value();
 
-			my_vector<int64_t> start(thr_num + 1);
+			std::vector<int64_t> start(thr_num + 1);
 			//my_vector<int> key;
 
 			a = std::chrono::steady_clock::now();
@@ -6206,13 +6181,13 @@ namespace claujson {
 				{
 
 				//	my_vector<uint64_t> start(thr_num + 1);
-					my_vector<uint64_t> last(thr_num);
+					std::vector<uint64_t> last(thr_num);
 
-					my_vector<int> start_state(thr_num);
+					std::vector<int> start_state(thr_num);
 					for (auto& x : start_state) {
 						x = -1;
 					}
-					my_vector<int> last_state(thr_num);
+					std::vector<int> last_state(thr_num);
 					for (auto& x : last_state) {
 						x = -1;
 					}
@@ -6244,8 +6219,8 @@ namespace claujson {
 						last[i] = start[i + 1];
 					}
 
-					my_vector<Vector<int8_t>> is_array(_set.size()), is_virtual_array(_set.size());
-					my_vector<std::future<bool>> thr_result(_set.size());
+					std::vector<Vector<int8_t>> is_array(_set.size()), is_virtual_array(_set.size());
+					std::vector<std::future<bool>> thr_result(_set.size());
 					//int err = 0;
 
 					count_vec = (uint64_t*)malloc(length * sizeof(uint64_t));
@@ -6255,14 +6230,14 @@ namespace claujson {
 					}
 
 					if (thr_num > 1) {
-						my_vector<int64_t> max_depth(_set.size());
-						my_vector<int64_t> count_(_set.size());
+						std::vector<int64_t> max_depth(_set.size());
+						std::vector<int64_t> count_(_set.size());
 
 						for (uint64_t i = 0; i < _set.size(); ++i) {
 							thr_result[i] = pool->enqueue(is_valid2, std::ref(test_), start[i], last[i], &start_state[i], &last_state[i],
 								&is_array[i], &is_virtual_array[i], true, count_vec, &max_depth[i], &count_[i]);
 						}
-						my_vector<int> result(_set.size());
+						std::vector<int> result(_set.size());
 
 						for (uint64_t i = 0; i < _set.size(); ++i) {
 							result[i] = static_cast<int>(thr_result[i].get());
@@ -6500,7 +6475,7 @@ namespace claujson {
 
 	MergeStatus State::merge(StructuredPtr other, StructuredPtr* other_now) {
 		//
-		MergeStatus ret = LoadData2::Merge(this->ptr, other, other_now);
+		MergeStatus ret = LoadData2::Merge(this->doc->GetAllocator(), this->ptr, other, other_now);
 
 		this->ptr = *other_now;
 
@@ -6585,7 +6560,7 @@ namespace claujson {
 			const auto buf_len = test_.raw_len();
 			auto* simdjson_imple_ = test_.raw_implementation().get();
 			
-			my_vector<int64_t> start(d.GetAllocator(), thr_num + 1);
+			std::vector<int64_t> start(thr_num + 1);
 
 			auto a = std::chrono::steady_clock::now();
 			auto dur = std::chrono::duration_cast<std::chrono::milliseconds>(a - _);
@@ -6618,7 +6593,7 @@ namespace claujson {
 
 			std::set<uint64_t> _set;
 			{
-				my_vector<uint64_t> last(d.GetAllocator(), thr_num);
+				std::vector<uint64_t> last(thr_num);
 
 				my_vector<int> start_state(d.GetAllocator(), thr_num);
 				for (auto& x : start_state) {
@@ -6677,7 +6652,7 @@ namespace claujson {
 						&is_array[i], &is_virtual_array[i], s.is_first(), count_vec, &count_open_[i], &count_[i]);
 				}
 
-				my_vector<int> vec(_set.size());
+				std::vector<int> vec(_set.size());
 
 				for (uint64_t i = 0; i < _set.size(); ++i) {
 					vec[i] = (int)thr_result[i].get();
@@ -6890,7 +6865,7 @@ namespace claujson {
 			d.pool->Clear(); //
 			ut = _Value();
 
-			my_vector<int64_t> start(thr_num + 1);
+			std::vector<int64_t> start(thr_num + 1);
 			//my_vector<int> key;
 
 			{
@@ -6915,10 +6890,10 @@ namespace claujson {
 			std::vector<uint64_t> _set;
 			{
 				//my_vector<uint64_t> start(thr_num + 1);
-				my_vector<uint64_t> last(thr_num);
+				std::vector<uint64_t> last(thr_num);
 
-				my_vector<int> start_state(thr_num);
-				my_vector<int> last_state(thr_num);
+				std::vector<int> start_state(thr_num);
+				std::vector<int> last_state(thr_num);
 				for (auto& x : start_state) { x = -1; }
 				for (auto& x : last_state) { x = -1; }
 
@@ -6953,10 +6928,10 @@ namespace claujson {
 					last[i] = start[i + 1];
 				}
 
-				my_vector<int64_t> max_depth(_set.size());
-				my_vector<int64_t> count_(_set.size());
-				my_vector<Vector<int8_t>> is_array(_set.size()), is_virtual_array(_set.size());
-				my_vector<std::future<bool>> thr_result(_set.size());
+				std::vector<int64_t> max_depth(_set.size());
+				std::vector<int64_t> count_(_set.size());
+				std::vector<Vector<int8_t>> is_array(_set.size()), is_virtual_array(_set.size());
+				std::vector<std::future<bool>> thr_result(_set.size());
 				count_vec = (uint64_t*)malloc(length * sizeof(uint64_t));
 				if (!count_vec) {
 					log << "malloc fail in parse_str function.";
@@ -6966,7 +6941,7 @@ namespace claujson {
 					thr_result[i] = pool->enqueue(is_valid2, std::ref(test_), start[i], last[i], &start_state[i], &last_state[i],
 						&is_array[i], &is_virtual_array[i], true, count_vec, &max_depth[i], &count_[i]);
 				}
-				my_vector<int> vec(_set.size());
+				std::vector<int> vec(_set.size());
 
 				for (uint64_t i = 0; i < _set.size(); ++i) {
 					vec[i] = (int)thr_result[i].get();
@@ -7199,7 +7174,7 @@ namespace claujson {
 				return _Value(nullptr, false);
 			}
 
-			obj.as_object()->add_element(get_diff_keys().op_str.clone(pool), 
+			obj.as_object()->add_element(pool, get_diff_keys().op_str.clone(pool), 
 				get_diff_keys().replace_str.clone(pool));
 			{
 				_Value temp = Array::Make(pool);
@@ -7208,16 +7183,16 @@ namespace claujson {
 					return _Value(nullptr, false);
 				}
 				for (uint64_t i = 0; i < route.size(); ++i) {
-					temp.as_array()->add_element(route[i].clone(pool));
+					temp.as_array()->add_element(pool, route[i].clone(pool));
 				}
-				obj.as_object()->add_element(get_diff_keys().path_str.clone(pool), 
+				obj.as_object()->add_element(pool, get_diff_keys().path_str.clone(pool), 
 					std::move(temp));
 			}
 			
-			obj.as_object()->add_element(get_diff_keys().value_str.clone(pool), 
+			obj.as_object()->add_element(pool, get_diff_keys().value_str.clone(pool), 
 				_Value(y.clone(pool)));
 
-			j->add_element(std::move(obj));
+			j->add_element(pool, std::move(obj));
 			return result;
 		}
 
@@ -7236,7 +7211,7 @@ namespace claujson {
 				uint64_t sz_y = jy.as_array()->get_data_size();
 
 				for (; i < sz_x && i < sz_y; ++i) {
-					route.push_back(_Value(i));
+					route.push_back(pool, _Value(i));
 
 					_Value inner_diff = _diff(pool, 
 						jx.as_array()->get_value_list(i), jy.as_array()->get_value_list(i), route);
@@ -7250,10 +7225,10 @@ namespace claujson {
 						for (uint64_t t = 0; t < sz_w; ++t) {
 							_Value temp = std::move(w->get_value_list(t));
 							if (temp.is_array()) {
-								j->add_element(_Value(temp.as_array()));
+								j->add_element(pool, _Value(temp.as_array()));
 							}
 							else if (temp.is_object()) {
-								j->add_element(_Value(temp.as_object()));
+								j->add_element(pool, _Value(temp.as_object()));
 							}
 						}
 
@@ -7270,7 +7245,7 @@ namespace claujson {
 							return _Value(nullptr, false);
 						}
 
-						obj.as_object()->add_element(get_diff_keys().op_str.clone(pool),
+						obj.as_object()->add_element(pool, get_diff_keys().op_str.clone(pool),
 							get_diff_keys().remove_str.clone(pool));
 
 						{
@@ -7281,16 +7256,16 @@ namespace claujson {
 								return _Value(nullptr, false);
 							}
 							for (uint64_t i = 0; i < route.size(); ++i) {
-								temp.as_array()->add_element(route[i].clone(pool));
+								temp.as_array()->add_element(pool, route[i].clone(pool));
 							}
-							obj.as_object()->add_element(get_diff_keys().path_str.clone(pool), std::move(temp));
+							obj.as_object()->add_element(pool, get_diff_keys().path_str.clone(pool), std::move(temp));
 						}
 
 						//obj->add_element(get_diff_keys().path_str.clone(pool), _Value(route));
 
-						obj.as_object()->add_element(get_diff_keys().last_idx_str.clone(pool), _Value(_i - 1));
+						obj.as_object()->add_element(pool, get_diff_keys().last_idx_str.clone(pool), _Value(_i - 1));
 
-						j->add_element(std::move(obj));
+						j->add_element(pool, std::move(obj));
 					}
 				}
 				else {
@@ -7302,7 +7277,7 @@ namespace claujson {
 							return _Value(nullptr, false);
 						}
 
-						obj.as_object()->add_element(get_diff_keys().op_str.clone(pool), get_diff_keys().add_str.clone(pool));
+						obj.as_object()->add_element(pool, get_diff_keys().op_str.clone(pool), get_diff_keys().add_str.clone(pool));
 
 						{
 							_Value temp = Array::Make(pool);
@@ -7313,15 +7288,15 @@ namespace claujson {
 								return _Value(nullptr, false);
 							}
 							for (uint64_t i = 0; i < route.size(); ++i) {
-								temp.as_array()->add_element(route[i].clone(pool));
+								temp.as_array()->add_element(pool, route[i].clone(pool));
 							}
-							obj.as_object()->add_element(get_diff_keys().path_str.clone(pool), std::move(temp));
+							obj.as_object()->add_element(pool, get_diff_keys().path_str.clone(pool), std::move(temp));
 						}
 						//obj->add_element(get_diff_keys().path_str.clone(pool), _Value(route));
 
-						obj.as_object()->add_element(get_diff_keys().value_str.clone(pool), _Value(jy.as_array()->get_value_list(i).clone(pool)));
+						obj.as_object()->add_element(pool, get_diff_keys().value_str.clone(pool), _Value(jy.as_array()->get_value_list(i).clone(pool)));
 
-						j->add_element(std::move(obj));
+						j->add_element(pool, std::move(obj));
 					}
 				}
 			}
@@ -7333,7 +7308,7 @@ namespace claujson {
 					const _Value& key = jx.as_object()->get_key_list(i - 1);
 					uint64_t idx = jy.as_object()->find(key);
 					if (idx != Object::npos) {
-						route.push_back(key.clone(pool));
+						route.push_back(pool, key.clone(pool));
 						
 						_Value inner_diff = _diff(pool, (jx.as_object()->get_value_list(i - 1)), 
 							jy.as_object()->get_value_list(idx), route);
@@ -7347,10 +7322,10 @@ namespace claujson {
 							for (uint64_t t = 0; t < sz_w; ++t) {
 								_Value temp = std::move(w->get_value_list(t));
 								if (temp.is_array()) {
-									j->add_element(_Value(temp.as_array()));
+									j->add_element(pool, _Value(temp.as_array()));
 								}
 								else if (temp.is_object()) {
-									j->add_element(_Value(temp.as_object()));
+									j->add_element(pool, _Value(temp.as_object()));
 								}
 							}
 
@@ -7364,7 +7339,7 @@ namespace claujson {
 							//clean(result);
 							return _Value(nullptr, false);
 						}
-						obj.as_object()->add_element(get_diff_keys().op_str.clone(pool), get_diff_keys().remove_str.clone(pool));
+						obj.as_object()->add_element(pool, get_diff_keys().op_str.clone(pool), get_diff_keys().remove_str.clone(pool));
 
 						{
 							_Value temp = Array::Make(pool);
@@ -7375,16 +7350,16 @@ namespace claujson {
 								return _Value(nullptr, false);
 							}
 							for (uint64_t i = 0; i < route.size(); ++i) {
-								temp.as_array()->add_element(route[i].clone(pool));
+								temp.as_array()->add_element(pool, route[i].clone(pool));
 							}
-							obj.as_object()->add_element(get_diff_keys().path_str.clone(pool), std::move(temp));
+							obj.as_object()->add_element(pool, get_diff_keys().path_str.clone(pool), std::move(temp));
 						}
 						
 						//obj->add_element(get_diff_keys().path_str.clone(pool), _Value(route));
 						
-						obj.as_object()->add_element(get_diff_keys().last_key_str.clone(pool), key.clone(pool));
+						obj.as_object()->add_element(pool, get_diff_keys().last_key_str.clone(pool), key.clone(pool));
 
-						j->add_element(std::move(obj));
+						j->add_element(pool, std::move(obj));
 					}
 				}
 
@@ -7399,7 +7374,7 @@ namespace claujson {
 							return _Value(nullptr, false);
 						}
 
-						obj.as_object()->add_element(get_diff_keys().op_str.clone(pool), get_diff_keys().add_str.clone(pool));
+						obj.as_object()->add_element(pool, get_diff_keys().op_str.clone(pool), get_diff_keys().add_str.clone(pool));
 
 						{
 							_Value temp = Array::Make(pool);
@@ -7410,17 +7385,17 @@ namespace claujson {
 								return _Value(nullptr, false);
 							}
 							for (uint64_t i = 0; i < route.size(); ++i) {
-								temp.as_array()->add_element(route[i].clone(pool));
+								temp.as_array()->add_element(pool, route[i].clone(pool));
 							}
-							obj.as_object()->add_element(get_diff_keys().path_str.clone(pool), std::move(temp));
+							obj.as_object()->add_element(pool, get_diff_keys().path_str.clone(pool), std::move(temp));
 						}
 						
 						//obj->add_element(get_diff_keys().path_str.clone(pool), _Value(route));
 						
-						obj.as_object()->add_element(get_diff_keys().key_str.clone(pool), _Value(jy.as_object()->get_key_list(i).clone(pool)));
-						obj.as_object()->add_element(get_diff_keys().value_str.clone(pool), _Value(jy.as_object()->get_value_list(i).clone(pool)));
+						obj.as_object()->add_element(pool, get_diff_keys().key_str.clone(pool), _Value(jy.as_object()->get_key_list(i).clone(pool)));
+						obj.as_object()->add_element(pool, get_diff_keys().value_str.clone(pool), _Value(jy.as_object()->get_value_list(i).clone(pool)));
 
-						j->add_element(std::move(obj));
+						j->add_element(pool, std::move(obj));
 					}
 				}
 			}
@@ -7442,7 +7417,7 @@ namespace claujson {
 				return _Value(nullptr, false);
 			}
 
-			obj.as_object()->add_element(get_diff_keys().op_str.clone(pool), get_diff_keys().replace_str.clone(pool));
+			obj.as_object()->add_element(pool, get_diff_keys().op_str.clone(pool), get_diff_keys().replace_str.clone(pool));
 
 			{
 				_Value temp = Array::Make(pool);
@@ -7453,16 +7428,16 @@ namespace claujson {
 					return _Value(nullptr, false);
 				}
 				for (uint64_t i = 0; i < route.size(); ++i) {
-					temp.as_array()->add_element(route[i].clone(pool));
+					temp.as_array()->add_element(pool, route[i].clone(pool));
 				}
-				obj.as_object()->add_element(get_diff_keys().path_str.clone(pool), std::move(temp));
+				obj.as_object()->add_element(pool, get_diff_keys().path_str.clone(pool), std::move(temp));
 			}
 
 			//obj->add_element(get_diff_keys().path_str.clone(pool), _Value(route));
 			
-			obj.as_object()->add_element(get_diff_keys().value_str.clone(pool), _Value(y.clone(pool)));
+			obj.as_object()->add_element(pool, get_diff_keys().value_str.clone(pool), _Value(y.clone(pool)));
 
-			j->add_element(std::move(obj));
+			j->add_element(pool, std::move(obj));
 			break;
 		}
 		}
@@ -7520,7 +7495,7 @@ namespace claujson {
 					return unvalid_data;
 				}
 				for (uint64_t i = 0; i < arr->size(); ++i) {
-					vec.push_back(arr->get_value_list(i).clone(pool));
+					vec.push_back(pool, arr->get_value_list(i).clone(pool));
 				}
 				_Value& value = result.json_pointerB(vec);
 
@@ -7534,7 +7509,7 @@ namespace claujson {
 					return unvalid_data;
 				}
 				for (uint64_t i = 0; i < arr->size(); ++i) {
-					vec.push_back(arr->get_value_list(i).clone(pool));
+					vec.push_back(pool, arr->get_value_list(i).clone(pool));
 				}
 				_Value& value = result.json_pointerB(vec);
 				_Value& parent = value;
@@ -7584,7 +7559,7 @@ namespace claujson {
 					return unvalid_data;
 				}
 				for (uint64_t i = 0; i < arr->size(); ++i) {
-					vec.push_back(arr->get_value_list(i).clone(pool));
+					vec.push_back(pool, arr->get_value_list(i).clone(pool));
 				}
 
 				_Value& _ = result.json_pointerB(vec);
@@ -7597,14 +7572,14 @@ namespace claujson {
 						result = obj->get_value_list(value_idx).clone(pool);
 					}
 					else if (parent.is_array()) {
-						parent.add_array_element(obj->get_value_list(value_idx).clone(pool));
+						parent.add_array_element(pool, obj->get_value_list(value_idx).clone(pool));
 					}
 					else if (parent.is_object()) {
 						if (key_idx == Object::npos) {
 							//clean(result);
 							return unvalid_data;
 						}
-						parent.add_object_element(obj->get_value_list(key_idx).clone(pool), obj->get_value_list(value_idx).clone(pool));
+						parent.add_object_element(pool, obj->get_value_list(key_idx).clone(pool), obj->get_value_list(value_idx).clone(pool));
 					}
 				}
 			}
@@ -7616,7 +7591,7 @@ namespace claujson {
 	void clean(_Value& x) {
 
 		return;
-
+/*
 		if (x.is_structured()) {
 			if (x.is_array() && !x.as_array()->has_pool()) {
 				delete x.as_array();
@@ -7640,6 +7615,7 @@ namespace claujson {
 			x.clear(true);
 			x.set_none(); 
 		}
+		*/
 	}
 
 	[[nodiscard]]

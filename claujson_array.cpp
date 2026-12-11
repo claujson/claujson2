@@ -17,7 +17,7 @@ namespace claujson {
 		uint64_t sz = this->get_data_size();
 		for (uint64_t i = 0; i < sz; ++i) {
 			auto x = this->get_value_list(i).clone(pool);
-			result.as_array()->add_element(std::move(x));
+			result.as_array()->add_element(pool, std::move(x));
 		}
 
 		return result;
@@ -155,8 +155,8 @@ namespace claujson {
 		arr_vec.clear();
 	}
 
-	void Array::reserve_data_list(uint64_t len) {
-		arr_vec.reserve(len);
+	void Array::reserve_data_list(Arena* pool, uint64_t len) {
+		arr_vec.reserve(pool, len);
 	}
 
 
@@ -177,7 +177,7 @@ namespace claujson {
 		return arr_vec.end();
 	}
 
-	bool Array::add_element(Value val) {
+	bool Array::add_element(Arena* pool, Value val) {
 		
 		if (val.Get().is_array()) {
 			val.Get().as_array()->set_parent(this);
@@ -186,12 +186,12 @@ namespace claujson {
 			val.Get().as_object()->set_parent(this);
 		}
 
-		arr_vec.push_back(std::move(val.Get()));
+		arr_vec.push_back(pool, std::move(val.Get()));
 
 		return true;
 	}
 
-	bool Array::assign_element(uint64_t idx, Value val) {
+	bool Array::assign_element(Arena* pool, uint64_t idx, Value val) {
 		if (val.Get().is_array()) {
 			val.Get().as_array()->set_parent(this);
 		}
@@ -205,8 +205,8 @@ namespace claujson {
 	}
 
 	// idx range check?
-	bool Array::insert(uint64_t idx, Value val) {
-		if (!add_element(std::move(val))) {
+	bool Array::insert(Arena* pool, uint64_t idx, Value val) {
+		if (!add_element(pool, std::move(val))) {
 			return false;
 		}
 		_Value temp = std::move(arr_vec.back());
@@ -239,7 +239,7 @@ namespace claujson {
 	}
 
 
-	bool Array::MergeWith(Array* j, int start_offset) {
+	bool Array::MergeWith(Arena* pool, Array* j, int start_offset) {
 		auto* x = j;
 
 		uint64_t len = j->get_data_size();
@@ -253,7 +253,7 @@ namespace claujson {
 		}
 
 		if (x->arr_vec.empty() == false) {
-			arr_vec.insert((x->arr_vec.begin()) + start_offset,
+			arr_vec.insert(pool, (x->arr_vec.begin()) + start_offset,
 				(x->arr_vec.end()));
 		}
 		else {
@@ -262,10 +262,10 @@ namespace claujson {
 		}
 		return true;
 	}
-	bool Array::MergeWith(Object* j, int start_offset) {
+	bool Array::MergeWith(Arena* pool, Object* j, int start_offset) {
 		CLAUJSON_FAIL(false, "Array::MergeWith Error");
 	}
-	bool Array::MergeWith(PartialJson* j, int start_offset) {
+	bool Array::MergeWith(Arena* pool, PartialJson* j, int start_offset) {
 		auto* x = j;
 
 		if (x->obj_data.empty() == false) { // not object?
@@ -287,7 +287,7 @@ namespace claujson {
 		}
 
 		if (x->arr_vec.empty() == false) {
-			arr_vec.insert((x->arr_vec.begin()) + start_offset,
+			arr_vec.insert(pool, (x->arr_vec.begin()) + start_offset,
 				(x->arr_vec.end()));
 		}
 		else {
