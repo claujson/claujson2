@@ -5865,7 +5865,7 @@ namespace claujson {
 		return { true, 0 };
 	}
 
-	int Merge(Arena* pool, StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next)
+	MergeStatus Merge(Arena* pool, StructuredPtr next, StructuredPtr ut, StructuredPtr* ut_next)
 	{
 		// check!!
 		while (ut.get_data_size() >= 1
@@ -5887,10 +5887,12 @@ namespace claujson {
 			}
 
 			if (_next.is_array() && _ut.is_object()) {
-				CLAUJSON_FAIL(false, "Error in Merge, next is array but child? is object");
+				log << warn << "Error in Merge, next is array but child? is object";
+				return MergeStatus::MERGE_ERROR;
 			}
 			if (_next.is_object() && _ut.is_array()) {
-				CLAUJSON_FAIL(false, "Error in Merge, next is object but child? is array");
+				log << warn << "Error in Merge, next is object but child ? is array";
+				return MergeStatus::MERGE_ERROR;
 			}
 
 			int start_offset = 0;
@@ -5898,7 +5900,10 @@ namespace claujson {
 				++start_offset;
 			}
 
-			_next.MergeWith(pool, _ut, start_offset);
+			bool e = !_next.MergeWith(pool, _ut, start_offset);
+			if (e) {
+				return MergeStatus::MERGE_ERROR;
+			}
 
 			if (_ut.get_data_size() > 0 && _ut.get_value_list(0).is_structured() && _ut.get_value_list(0).is_virtual()) {
 				//clean(_ut.get_value_list(0));
@@ -5916,13 +5921,13 @@ namespace claujson {
 			else {
 				// right_depth > left_depth
 				if (!next && ut) {
-					return -1;
+					return MergeStatus::MERGE_RIGHT_DEEPER;
 				}
 				else if (next && !ut) {
-					return 1;
+					return MergeStatus::MERGE_LEFT_DEEPER;
 				}
 
-				return 0;
+				return MergeStatus::MERGE_SAME;
 			}
 		}
 	}
@@ -6052,15 +6057,15 @@ namespace claujson {
 				}
 
 				for (uint64_t i = 1; i < uts.size(); ++i) {
-					int merge_result = Merge(d.GetAllocator(), last_parent[i - 1], uts[i], &last_parent[i]);
+					MergeStatus merge_result = Merge(d.GetAllocator(), last_parent[i - 1], uts[i], &last_parent[i]);
 
-					if (-1 == merge_result) {
+					if (MergeStatus::MERGE_RIGHT_DEEPER == merge_result) {
 						log << warn << "chk " << i << "\n";
 						log << warn << "not valid json2\n";
 						error_code = 4;
 						goto error;
 					}
-					else if (i == uts.size() - 1 && 1 == merge_result) {
+					else if (i == uts.size() - 1 && MergeStatus::MERGE_LEFT_DEEPER == merge_result) {
 						log << warn << "not valid json3\n";
 						error_code = 5;
 						goto error;
