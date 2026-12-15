@@ -10,7 +10,7 @@ namespace claujson {
 		//
 	}
 
-	PartialJson::PartialJson(Arena* pool) : virtualJson(pool), arr_vec(pool, 0, 1), obj_data(pool, 0, 1) {
+	PartialJson::PartialJson(Arena* pool) : virtualJson(), arr_vec(pool, 0, 1), obj_data(pool, 0, 1) {
 
 	}
 

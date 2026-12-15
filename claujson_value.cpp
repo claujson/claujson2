@@ -13,10 +13,11 @@ namespace claujson {
 		x._type = this->_type;
 
 		if (this->is_str()) {
-			x.set_str_in_parse(pool, this->_str_val->data(), this->_str_val->size());
+			x.set_str_in_parse(pool, this->_str_val.data(), this->_str_val.size());
 		}
 		else {
 			x._int_val = this->_int_val;
+			x.temp = this->temp;
 		}
 
 		if (x.is_array()) {
@@ -25,6 +26,11 @@ namespace claujson {
 		else if (x.is_object()) {
 			x = this->as_object()->clone(pool);
 		}
+		else if (x.is_partial_json()) {
+			log << warn << "not support in _Value.clone()";
+			return _Value(nullptr, false);
+		}
+
 
 		return x;
 	}
@@ -92,6 +98,7 @@ namespace claujson {
 	}
 	_Value::_Value(Arena* pool, StringView x) {
 		this->_int_val = 0;
+		this->temp = 0;
 		this->_type = _ValueType::NONE;
 
 		if (!set_str(pool, x.data(), x.size())) {
@@ -103,6 +110,7 @@ namespace claujson {
 	// C++20~
 	_Value::_Value(Arena* pool, std::u8string_view x) {
 		this->_int_val = 0;
+		this->temp = 0;
 		this->_type = _ValueType::NONE;
 		if (!set_str(pool, reinterpret_cast<const char*>(x.data()), x.size())) {
 			set_type(_ValueType::NOT_VALID);
@@ -112,6 +120,7 @@ namespace claujson {
 	_Value::_Value(Arena* pool, const char8_t* x) {
 		std::u8string_view sv(x);
 		this->_int_val = 0;
+		this->temp = 0;
 		this->_type = _ValueType::NONE;
 		if (!set_str(pool, reinterpret_cast<const char*>(sv.data()), sv.size())) {
 			set_type(_ValueType::NOT_VALID);
@@ -122,6 +131,7 @@ namespace claujson {
 
 	_Value::_Value(Arena* pool, const char* x) {
 		this->_int_val = 0;
+		this->temp = 0;
 		this->_type = _ValueType::NONE;
 		if (!set_str(pool, x, strlen(x))) {
 			set_type(_ValueType::NOT_VALID);
@@ -329,15 +339,15 @@ namespace claujson {
 	void _Value::clear(bool remove_str) {
 
 		if (remove_str && is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val;
+			//}
 			_int_val = 0;
-			//temp = 0;
+			temp = 0;
 			_type = _ValueType::NONE;
 		}
 		else if (is_str()) {
@@ -345,19 +355,19 @@ namespace claujson {
 		}
 		else {
 			_int_val = 0;
-			//temp = 0;
+			temp = 0;
 			_type = _ValueType::NONE;
 		}
 	}
 
 	String& _Value::str_val() {
 		// type check...
-		return *_str_val;
+		return _str_val;
 	}
 
 	const String& _Value::str_val() const {
 		// type check...
-		return *_str_val;
+		return _str_val;
 	}
 
 	void _Value::set_int(long long x) {
@@ -366,13 +376,13 @@ namespace claujson {
 		}
 
 		if (is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val;
+			//}
 		}
 		_int_val = x;
 		_type = _ValueType::INT;
@@ -383,13 +393,13 @@ namespace claujson {
 			return;
 		}
 		if (is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val;
+			//}
 		}
 		_uint_val = x;
 		_type = _ValueType::UINT;
@@ -400,13 +410,13 @@ namespace claujson {
 			return;
 		}
 		if (is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val;
+			//}
 		}
 		_float_val = x;
 
@@ -430,11 +440,10 @@ namespace claujson {
 
 		if (!convert) {
 			if (pool) {
-				_str_val = (String*)pool->allocate<String>(sizeof(String));
-				_str_val->init(pool, str, x);
+				_str_val.init(pool, str, x);
 			}
 			else {
-				_str_val->init(pool, str, x);
+				_str_val.init(pool, str, x);
 			}
 			return true;
 		}
@@ -488,11 +497,11 @@ namespace claujson {
 				uint32_t string_length = uint32_t(x - buf_dest);
 
 				if (pool) {
-					_str_val = (String*)pool->allocate<String>(sizeof(String));
-					_str_val->init(pool, (char*)buf_dest, string_length);
+					//_str_val = (String*)pool->allocate<String>(sizeof(String));
+					_str_val.init(pool, (char*)buf_dest, string_length);
 				}
 				else {
-					_str_val->init(pool, (char*)buf_dest, string_length);
+					_str_val.init(pool, (char*)buf_dest, string_length);
 				}
 			}
 
@@ -525,16 +534,16 @@ namespace claujson {
 				uint32_t string_length = uint32_t(x - buf_dest);
 
 				if (pool) {
-					_str_val = (String*)pool->allocate<String>(sizeof(String));
-					_str_val->init(pool, (char*)buf_dest, string_length);
+				//	_str_val = (String*)pool->allocate<String>(sizeof(String));
+					_str_val.init(pool, (char*)buf_dest, string_length);
 				}
 				else {
-					_str_val->init(pool, (char*)buf_dest, string_length);
+					_str_val.init(pool, (char*)buf_dest, string_length);
 				}
 			}
 		}
 
-		_type = _ValueType::STRING;
+		//_type = _ValueType::STRING;
 
 		return true;
 	}
@@ -546,7 +555,7 @@ namespace claujson {
 			return false;
 		}
 		if (is_str()) {
-			_str_val->clear();
+			_str_val.clear();
 			*_str_val = std::move(str);
 		}
 		else {
@@ -573,13 +582,13 @@ namespace claujson {
 		}
 		
 		if (pool) {
-			_str_val = (String*)pool->allocate<String>(sizeof(String));
-			_str_val->init(pool, str, x);
+			//_str_val = (String*)pool->allocate<String>(sizeof(String));
+			_str_val.init(pool, str, x);
 		}
 		else {
-			_str_val->init(pool, str, x);
+			_str_val.init(pool, str, x);
 		}
-		_type = _ValueType::STRING;
+		//_type = _ValueType::STRING;
 	}
 
 	void _Value::set_bool(bool x) {
@@ -587,13 +596,13 @@ namespace claujson {
 			return;
 		}
 		if (is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val;
+			//}
 		}
 
 		_bool_val = x;
@@ -608,13 +617,13 @@ namespace claujson {
 			return;
 		}
 		if (is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val; _str_val = nullptr;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val; _str_val = nullptr;
+			//}
 		}
 
 		set_type(_ValueType::NONE);
@@ -625,13 +634,13 @@ namespace claujson {
 			return;
 		}
 		if (is_str()) {
-			_str_val->clear();
-			if (_str_val->pool) {
-				//
-			}
-			else {
-				delete _str_val; _str_val = nullptr;
-			}
+			_str_val.clear();
+			//if (_str_val.pool) {
+			//	//
+			//}
+			//else {
+			//	delete _str_val; _str_val = nullptr;
+			//}
 		}
 
 		set_type(_ValueType::NULL_);
@@ -656,16 +665,17 @@ namespace claujson {
 
 		{
 			_int_val = other._int_val;
+			temp = other.temp;
 			this->_type = other._type;
 			other._type = _ValueType::NONE;
 		}
 	}
 
-	_Value::_Value() : _int_val(0), _type(_ValueType::NONE) {}
+	_Value::_Value() : _int_val(0), temp(0), _type(_ValueType::NONE) {}
 
 	bool _Value::operator==(const _Value& other) const { // chk array or object?
 		if (this->is_str() && other.is_str()) {
-			return *this->_str_val == *other._str_val;
+			return this->_str_val == other._str_val;
 		}
 
 		if (this->_type == other._type) {
@@ -742,7 +752,7 @@ namespace claujson {
 
 	bool _Value::operator<(const _Value& other) const {
 		if (this->is_str() && other.is_str()) {
-			return *this->_str_val < *other._str_val;
+			return this->_str_val < other._str_val;
 		}
 
 		if (this->_type == other._type) {
@@ -772,14 +782,18 @@ namespace claujson {
 			return *this;
 		}
 
+		if (!other.is_valid()) {
+			return *this;
+		}
+
 		if (!is_valid()) {
 			return *this;
 		}
 
 		std::swap(this->_type, other._type);
 		std::swap(this->_int_val, other._int_val);
-		//std::swap(this->temp, other.temp);
-		
+		std::swap(this->temp, other.temp);
+
 		clean(other);
 
 		return *this;

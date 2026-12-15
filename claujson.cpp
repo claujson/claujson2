@@ -529,7 +529,7 @@
 				break;
 			case claujson::_ValueType::STRING:
 			case claujson::_ValueType::SHORT_STRING:
-				stream << "\"" << (data._str_val->data()) << "\"";
+				stream << "\"" << (data._str_val.data()) << "\"";
 				break;
 			case claujson::_ValueType::BOOL:
 				stream << data._bool_val;
@@ -1575,8 +1575,8 @@ namespace claujson {
 						}
 
 						for (uint64_t j = 0; j < result.size(); ++j) {
-							if (result[i]) {
-								result[i].Delete();
+							if (result[j]) {
+								result[j].Delete();
 							}
 						}
 
@@ -1597,8 +1597,8 @@ namespace claujson {
 					}
 
 					for (uint64_t j = 0; j < result.size(); ++j) {
-						if (result[i]) {
-							result[i].Delete();
+						if (result[j]) {
+							result[j].Delete();
 						}
 					}
 
@@ -5347,6 +5347,18 @@ namespace claujson {
 		return { false, -1 };
 	}
 
+	class _ValueGuard {
+	private:
+		_Value* v;
+	public:
+		_ValueGuard(_Value* x) : v(x) {}
+		~_ValueGuard() {
+			if (v && v->is_valid()) {
+				clean(*v);
+			}
+		}
+	};
+
 
 	std::pair<bool, uint64_t> _parse(char* buf, uint64_t buf_len, _Value* _ut, _simdjson::internal::dom_parser_implementation* simdjson_imple, 
 		Arena* pool,
@@ -5354,7 +5366,8 @@ namespace claujson {
 
 		uint64_t idx = start_idx;
 
-		_Value ut; //
+		_Value ut;
+		_ValueGuard guard{ &ut };
 
 		std::vector<StructuredPtr> _stack; //
 		_stack.reserve(1024);
@@ -5945,6 +5958,7 @@ namespace claujson {
 		}
 
 		_Value ut;
+		std::vector<_Value> uts;
 
 		{
 			log << info << "simdjson-stage1 start\n";
@@ -6006,7 +6020,7 @@ namespace claujson {
 
 			std::vector<std::future<std::pair<bool, uint64_t>>> thr_result(_set.size());
 			std::vector<StructuredPtr> last_parent(_set.size());
-			std::vector<_Value> uts(_set.size());
+			uts = std::vector<_Value>(_set.size());
 
 
 			std::vector<std::vector<BlockManager<Arena::Block>>> divided = d.GetAllocator()->DivideBlock();
@@ -6043,7 +6057,7 @@ namespace claujson {
 			}
 
 			if (!pass) {
-				return { false, -1 };
+				goto error;
 			}
 			
 			ut = std::move(uts[0]); 
@@ -6090,6 +6104,7 @@ namespace claujson {
 			return { true, 0 };
 
 		error:
+			//
 			return { false, error_code };
 		}
 
@@ -6468,13 +6483,33 @@ namespace claujson {
 		}
 	}
 
+	void State::clear() {
+		this->state = 0;
+		this->vec.clear();
+		this->depth_base = 0;
+		this->depth_max = 0;
+		this->next_state = 0;
+		this->first = 0;
+		this->is_array.clear();
+		this->next_start = 0;
+		this->_is_last = false;
+		//this->pj.clear(true);
+		this->doc->GetAllocator()->Clear();
+		this->doc->Get() = _Value();
+		clean(this->pj); pj = PartialJson::Make(this->doc->GetAllocator());
+		this->ptr = this->pj;
+		this->_ends_with_remain = false;
+		this->_return_ = false;
+		this->_offset = 0;
+	}
+
 	// chk clear()?
 	[[nodiscard]]
 	_Value State::release() {
 		auto x = pj.as_partial_json();
 		_Value result = _Value(x);
-		//this->ptr = nullptr;
-		//this->pj.clear(true);
+		this->ptr = nullptr;
+		this->pj.clear(true);
 		return (result);
 	}
 

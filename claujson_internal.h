@@ -250,10 +250,10 @@ namespace claujson {
 			return const_iterator(type == 1 ? ptr : buf);
 		}
 		iterator end() {
-			return iterator(type == 1 ? ptr + sz : buf + SIZE);
+			return iterator(type == 1 ? ptr + sz : buf + sz);
 		}
 		const_iterator end() const {
-			return const_iterator(type == 1 ? ptr + sz : buf + SIZE);
+			return const_iterator(type == 1 ? ptr + sz : buf + sz);
 		}
 	public:
 		void clear() {

@@ -14,6 +14,7 @@ namespace claujson {
 		static _Value data_null; // valid is false..
 		static const uint64_t npos; // 
 	public:
+
 		~PartialJson();
 
 	private:

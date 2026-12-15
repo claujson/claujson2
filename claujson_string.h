@@ -21,8 +21,6 @@ namespace claujson {
 				_ValueType type_;
 			};
 		};
-		Arena* pool = nullptr;
-		uint8_t temp[8];
 	public:
 		static const uint64_t npos = -1;
 	public:
@@ -32,26 +30,27 @@ namespace claujson {
 
 		String(String&& other) noexcept {
 			this->type = _ValueType::NONE;
+			this->str = nullptr;
+			this->sz = 0;
 			std::swap(this->str, other.str);
 			std::swap(this->sz, other.sz);
 			std::swap(this->type, other.type);
-			std::swap(this->pool, other.pool);
 		}
 
 	public:
 
-		explicit String(Arena* pool = nullptr) : pool(pool), type(_ValueType::NONE) {
+		explicit String(Arena* pool = nullptr) : type(_ValueType::NONE) {
 			str = nullptr;
 			sz = 0;
 		}
 
 		~String() {
-			if (type == _ValueType::STRING && str && !pool) {
-				delete[] str; 
-			}
-			else if (type == _ValueType::STRING && str) {
-				pool->deallocate<char>(str, static_cast<uint64_t>(sz + 1));
-			}
+			//if (type == _ValueType::STRING && str && !pool) {
+			//	delete[] str; 
+			//}
+			//else if (type == _ValueType::STRING && str) {
+			//	pool->deallocate<char>(str, static_cast<uint64_t>(sz + 1));
+			//}
 			str = nullptr;
 			sz = 0;
 			type = _ValueType::NONE;
@@ -84,6 +83,7 @@ namespace claujson {
 			else if (this->type == _ValueType::SHORT_STRING) {
 				obj.buf_sz = this->buf_sz;
 				memcpy(obj.buf, this->buf, CLAUJSON_STRING_BUF_SIZE);
+				obj.buf[obj.buf_sz] = '\0';
 			}
 
 			obj.type = this->type;
@@ -96,13 +96,13 @@ namespace claujson {
 			std::swap(this->str, other.str);
 			std::swap(this->sz, other.sz);
 			std::swap(this->type, other.type);
-			std::swap(this->pool, other.pool); // check!
+			//std::swap(this->pool, other.pool); // check!
 			return *this;
 		}
 
 	private:
 		void init(Arena* pool, const char* str) {
-			this->pool = pool;
+			//this->pool = pool;
 			
 			if (!str) { this->type = _ValueType::_VALUE_TYPE_ERROR; return; }
 
@@ -114,7 +114,7 @@ namespace claujson {
 			if (this->sz < CLAUJSON_STRING_BUF_SIZE) {
 				this->buf_sz = (uint8_t)this->sz;
 				memcpy(this->buf, str, this->buf_sz);				
-				//this->buf[(uint64_t)this->buf_sz] = '\0';
+				this->buf[(uint64_t)this->buf_sz] = '\0';
 				this->type = _ValueType::SHORT_STRING;
 			}
 			else {
@@ -138,7 +138,7 @@ namespace claujson {
 
 		inline
 		void init(Arena* pool, const char* str, uint32_t sz) {
-			this->pool = pool;
+			//this->pool = pool;
 
 			if (!str) { this->type = _ValueType::_VALUE_TYPE_ERROR; return; }
 
@@ -221,12 +221,12 @@ namespace claujson {
 
 		// remove data.
 		void clear() {
-			if (type == _ValueType::STRING && str && !pool) {
-				delete[] str;
-			}
-			else if (type == _ValueType::STRING && str) {
-				pool->deallocate<char>(str, static_cast<uint64_t>(sz + 1));
-			}
+			//if (type == _ValueType::STRING && str && !pool) {
+			//	delete[] str;
+			//}
+			//else if (type == _ValueType::STRING && str) {
+			//	pool->deallocate<char>(str, static_cast<uint64_t>(sz + 1));
+			//}
 			sz = 0;
 			str = nullptr;
 			type = _ValueType::NONE;
@@ -273,7 +273,7 @@ namespace claujson {
 			return npos;
 		}
 
-		String substr(uint64_t start, uint64_t len) {
+		String substr(Arena* pool, uint64_t start, uint64_t len) {
 			String str;
 			bool e = false;
 			uint32_t str_len = Static_Cast<uint64_t, uint32_t>(len, e);
@@ -286,9 +286,12 @@ namespace claujson {
 		}
 	private:
 		// suppose str is valid utf-8 string!
-		explicit String(Arena* pool, const std::string& str) : pool(pool) {
-			if (str.size() <= CLAUJSON_STRING_BUF_SIZE) {
+		explicit String(Arena* pool, const std::string& str) {
+			this->type = _ValueType::NONE;
+
+			if (str.size() < CLAUJSON_STRING_BUF_SIZE) {
 				memcpy(buf, str.data(), str.size());
+				buf[str.size()] = '\0';
 				bool e = false;
 				this->buf_sz = Static_Cast<uint64_t, uint32_t>(str.size(), e); // chk..
 				this->type = _ValueType::SHORT_STRING;
@@ -303,7 +306,7 @@ namespace claujson {
 					temp = (char*)pool->allocate<char>(sizeof(char) * (str.size() + 1));
 				}
 				else {
-					temp = new (std::nothrow) char[str.size()];
+					temp = new (std::nothrow) char[1 + str.size()];
 				}
 
 				if (!temp) {
@@ -312,6 +315,7 @@ namespace claujson {
 					return;
 				}
 				memcpy(temp, str.data(), str.size());
+				temp[str.size()] = '\0';
 				this->str = temp;
 				bool e = false;
 				this->sz = Static_Cast<uint64_t, uint32_t>(str.size(), e);
